@@ -16,7 +16,7 @@ export function Lider({ seccion, marca }: { seccion?: string; marca: Configuraci
       base="lider"
       rol="Líder"
       titulo="Acceso de líderes"
-      texto="Entra con la cuenta de Google que registró el administrador."
+      texto="Entra con tu cuenta de Google o con el usuario que te dio el administrador."
       menu={MENU}
       seccion={seccion}
       marca={marca}

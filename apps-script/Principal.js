@@ -10,6 +10,9 @@ const ACCIONES = {
   'asistencia.registrar': { publica: true, ejecutar: (datos, _admin, token) => registrarAsistencia(datos, token) },
   // Pública porque quien atiende la mesa no es administrador: exigirMesa comprueba su correo.
   'mesa.ver': { publica: true, ejecutar: (_datos, _admin, token) => exigirMesa(token) },
+  // Públicas porque aún no hay sesión: comprueban la contraseña y limitan los intentos.
+  'sesion.entrar': { publica: true, ejecutar: (datos) => entrarConClave(datos) },
+  'sesion.cambiarClave': { publica: true, ejecutar: (datos) => cambiarClave(datos) },
   'sesion.ver': { ejecutar: (_datos, admin) => admin },
   'panel.ver': { ejecutar: (datos) => verPanel(datos) },
   'eventos.listar': { ejecutar: () => listarEventos() },
@@ -18,6 +21,9 @@ const ACCIONES = {
   'asistentes.listar': { ejecutar: (datos) => listarAsistentes(datos.eventoId) },
   'asistentes.agregar': { ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
   'asistentes.eliminar': { ejecutar: (datos) => eliminarAsistente(datos.id) },
+  'administradores.listar': { ejecutar: () => listarAdministradores() },
+  'administradores.guardar': { ejecutar: (datos, admin) => guardarAdministrador(datos, admin) },
+  'administradores.eliminar': { ejecutar: (datos, admin) => eliminarAdministrador(datos.id, admin) },
   'lideres.listar': { ejecutar: () => listarLideres() },
   'lideres.guardar': { ejecutar: (datos, admin) => guardarLider(datos, admin) },
   'lideres.eliminar': { ejecutar: (datos) => eliminarLider(datos.id) },

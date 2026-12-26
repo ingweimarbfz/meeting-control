@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { MdInsights, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
+import { MdInsights, MdKey, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
 import type { IconType } from 'react-icons';
 import { ErrorApi, type Configuracion } from '../api';
 import { leerIdentidad, olvidarSesionGoogle } from '../google';
+import { usuarioDeSesion } from '../cuentas';
 import { Avatar } from './Avatar';
 import { BotonGoogle } from './BotonGoogle';
+import { Dialogo } from './Dialogo';
+import { IngresoConClave, NuevaClave } from './IngresoConClave';
 import { Marca } from './Marca';
 
 /** Acceso que recibe cada sección. `fallo` devuelve el mensaje o cierra la sesión si venció. */
@@ -30,12 +33,13 @@ interface Props<Usuario> {
 
 const enPantallaAncha = () => window.innerWidth > 1024;
 
-/** Ingreso con Google, menú y barra superior que comparten el administrador y los líderes. */
+/** Ingreso, menú y barra superior que comparten el administrador y los líderes. */
 export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, children }: Props<Usuario>) {
   // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
   const [sesion, setSesion] = useState<{ token: string; usuario: Usuario; foto: string }>();
   const [aviso, setAviso] = useState('');
   const [abierto, setAbierto] = useState(enPantallaAncha);
+  const [cambiandoClave, setCambiandoClave] = useState(false);
 
   const salir = (mensaje = '') => {
     olvidarSesionGoogle();
@@ -70,7 +74,9 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
   const secciones = menu.flatMap(([, enlaces]) => enlaces);
   const [clave, nombreSeccion] = secciones.find(([otra]) => otra === seccion) ?? secciones[0];
   const { usuario, foto } = sesion;
-  const nombre = usuario.nombre || usuario.correo;
+  const conClave = usuarioDeSesion(sesion.token);
+  const cuenta = usuario.correo || conClave;
+  const nombre = usuario.nombre || cuenta;
   return (
     <div className={abierto ? 'panel con-menu' : 'panel'}>
       <aside className="menu no-imprimir" id="menu">
@@ -95,6 +101,7 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
         <div className="menu-cuenta">
           <Avatar nombre={nombre} foto={foto} />
           <span><strong>{nombre}</strong><small>{rol}</small></span>
+          {conClave && <button className="boton-icono" title="Cambiar contraseña" aria-label="Cambiar contraseña" onClick={() => setCambiandoClave(true)}><MdKey /></button>}
           <button className="boton-icono" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={() => salir()}><MdLogout /></button>
         </div>
       </aside>
@@ -106,11 +113,25 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
             <strong>{nombreSeccion}</strong>
             <small>{new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</small>
           </div>
-          <span className="superior-correo">{usuario.correo}</span>
+          <span className="superior-correo">{cuenta}</span>
           <Avatar nombre={nombre} foto={foto} />
         </header>
         {children(acceso, usuario, clave, (nuevo) => setSesion({ ...sesion, usuario: nuevo }))}
       </div>
+      {cambiandoClave && (
+        <Dialogo titulo="Cambiar contraseña" alCerrar={() => setCambiandoClave(false)}>
+          <div className="dialogo-cuerpo">
+            <NuevaClave
+              usuario={conClave}
+              accion="Guardar contraseña"
+              alGuardar={(token) => {
+                setSesion({ ...sesion, token });
+                setCambiandoClave(false);
+              }}
+            />
+          </div>
+        </Dialogo>
+      )}
     </div>
   );
 }
@@ -147,6 +168,8 @@ function Ingreso({ marca, titulo, texto, aviso, entrar }: IngresoProps) {
           alFallar={setMensaje}
         />
         <p role="status" className="aviso">{mensaje}</p>
+        <p className="separador">o</p>
+        <IngresoConClave alEntrar={entrar} />
       </main>
     </div>
   );

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearServidor, crearToken, DUENO } from './google-simulado';
 
@@ -20,8 +20,8 @@ const valida = {
 
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
-    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Configuracion', 'Administradores']);
-    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si']);
+    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Configuracion', 'Administradores', 'Cuentas']);
+    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
     const evento = crearEvento();
@@ -135,7 +135,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 
 describe('permisos', () => {
   it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar',
-    'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
+    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -491,5 +491,97 @@ describe('líderes', () => {
     servidor.pedir('configuracion.guardar', { ...valida, sectores: 'Salud, Comercio\nSalud; ' }, crearToken());
     expect(servidor.pedir('lider.ver', {}, rosa()).datos.sectores).toEqual(['Salud', 'Comercio']);
     expect(servidor.pedir('configuracion.ver').datos).not.toHaveProperty('sectores');
+  });
+});
+
+describe('ingreso con usuario y contraseña', () => {
+  const clave = (letra: string) => letra.repeat(64);
+  const crearLider = (cambios = {}) => servidor.pedir('lideres.guardar', { nombre: 'Rosa Díaz', usuario: 'Rosa.Diaz', clave: clave('a'), ...cambios }, crearToken());
+  const crearAdmin = (cambios = {}, token = crearToken()) => servidor.pedir('administradores.guardar', { nombre: 'Luis Mora', usuario: 'luis', clave: clave('a'), ...cambios }, token);
+  const entrar = (usuario: string, letra: string) => servidor.pedir('sesion.entrar', { usuario, clave: clave(letra) });
+  const estrenar = (usuario: string, letra = 'b') => servidor.pedir('sesion.cambiarClave', { usuario, clave: clave('a'), nueva: clave(letra) }).datos.token as string;
+
+  it('la contraseña temporal solo sirve para crear la definitiva', () => {
+    expect(crearLider().datos).toMatchObject({ usuario: 'rosa.diaz', correo: '' });
+    expect(entrar('ROSA.DIAZ ', 'a').datos).toEqual({ temporal: true });
+    expect(codigoDe(servidor.pedir('sesion.cambiarClave', { usuario: 'rosa.diaz', clave: clave('a'), nueva: clave('a') }))).toBe('datos_invalidos');
+    expect(servidor.pedir('lider.ver', {}, estrenar('rosa.diaz')).datos).toMatchObject({ nombre: 'Rosa Díaz', usuario: 'rosa.diaz' });
+    expect(codigoDe(entrar('rosa.diaz', 'a'))).toBe('clave_incorrecta');
+    expect(servidor.pedir('lider.ver', {}, entrar('rosa.diaz', 'b').datos.token).ok).toBe(true);
+  });
+  it('no guarda la clave recibida ni la muestra en ninguna respuesta', () => {
+    const respuestas = JSON.stringify([crearLider(), servidor.pedir('lideres.listar', {}, crearToken()), crearAdmin(), servidor.pedir('administradores.listar', {}, crearToken())]);
+    const [, , huella] = servidor.hojas.get('Cuentas')!.filas[1] as string[];
+    expect(huella).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify([...servidor.hojas.values()].map((h) => h.filas))).not.toContain(clave('a'));
+    expect(respuestas).not.toContain(huella);
+    expect(respuestas).not.toContain(clave('a'));
+  });
+  it('bloquea tras cinco intentos, también con la clave correcta, hasta que el administrador la renueva', () => {
+    const { id } = crearLider().datos;
+    estrenar('rosa.diaz');
+    for (let i = 0; i < 5; i++) expect(codigoDe(entrar('rosa.diaz', 'c'))).toBe('clave_incorrecta');
+    expect(codigoDe(entrar('rosa.diaz', 'b'))).toBe('bloqueado');
+    expect(codigoDe(servidor.pedir('sesion.cambiarClave', { usuario: 'rosa.diaz', clave: clave('b'), nueva: clave('d') }))).toBe('bloqueado');
+    crearLider({ id, clave: clave('e') });
+    expect(entrar('rosa.diaz', 'e').datos).toEqual({ temporal: true });
+  });
+  it('responde y bloquea igual si el usuario no existe', () => {
+    for (let i = 0; i < 5; i++) expect(entrar('nadie', 'a').error).toEqual({ codigo: 'clave_incorrecta', mensaje: 'El usuario o la contraseña no son correctos.' });
+    expect(codigoDe(entrar('nadie', 'a'))).toBe('bloqueado');
+    expect(codigoDe(servidor.pedir('sesion.entrar', { usuario: 'rosa', clave: 'texto' }))).toBe('clave_incorrecta');
+  });
+  it('rechaza sesiones alteradas, vencidas o anteriores al cambio de contraseña', () => {
+    crearLider();
+    const token = estrenar('rosa.diaz');
+    const [tipo, contenido, firma] = token.split('.');
+    const con = (cambios: object) => Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(contenido, 'base64url').toString()), ...cambios })).toString('base64url');
+    const firmada = (cambios: object) => `${tipo}.${con(cambios)}.${createHmac('sha256', servidor.propiedades.get('SECRETO_CUENTAS')!).update(`sesion:${con(cambios)}`).digest('hex')}`;
+    expect(servidor.pedir('lider.ver', {}, firmada({})).ok).toBe(true);
+    for (const falso of [firmada({ exp: Math.floor(Date.now() / 1000) - 1 }), `${tipo}.${con({ usuario: 'luis' })}.${firma}`, `${tipo}.${contenido}`, `${tipo}.${contenido}.`]) {
+      expect(codigoDe(servidor.pedir('lider.ver', {}, falso))).toBe('sesion_invalida');
+    }
+    servidor.pedir('sesion.cambiarClave', { usuario: 'rosa.diaz', clave: clave('b'), nueva: clave('c') });
+    expect(codigoDe(servidor.pedir('lider.ver', {}, token))).toBe('sesion_invalida');
+  });
+  it('un líder con usuario no entra al panel ni a la mesa, y al desactivarlo pierde el acceso', () => {
+    const lider = crearLider().datos;
+    const token = estrenar('rosa.diaz');
+    expect(codigoDe(servidor.pedir('sesion.ver', {}, token))).toBe('sin_permiso');
+    expect(codigoDe(servidor.pedir('mesa.ver', {}, token))).toBe('sin_permiso');
+    crearLider({ id: lider.id, clave: '', activo: false });
+    expect(codigoDe(servidor.pedir('lider.ver', {}, token))).toBe('sin_permiso');
+  });
+  it('un usuario no se repite entre líderes y administradores', () => {
+    crearLider();
+    expect(codigoDe(crearLider())).toBe('ya_registrado');
+    expect(codigoDe(crearAdmin({ usuario: 'rosa.diaz' }))).toBe('ya_registrado');
+    expect(codigoDe(crearAdmin({ usuario: 'con espacio' }))).toBe('datos_invalidos');
+    expect(codigoDe(crearAdmin({ clave: '' }))).toBe('datos_invalidos');
+  });
+  it('se puede pasar de usuario a Google, y al eliminar la cuenta deja de existir', () => {
+    const { id } = crearLider().datos;
+    const token = estrenar('rosa.diaz');
+    expect(crearLider({ id, usuario: '', clave: '', correo: 'rosa@gmail.com' }).datos).toMatchObject({ usuario: '', correo: 'rosa@gmail.com' });
+    expect(codigoDe(servidor.pedir('lider.ver', {}, token))).toBe('sesion_invalida');
+    expect(servidor.pedir('lider.ver', {}, crearToken({ email: 'rosa@gmail.com' })).ok).toBe(true);
+    crearLider({ id });
+    servidor.pedir('lideres.eliminar', { id }, crearToken());
+    expect(codigoDe(entrar('rosa.diaz', 'a'))).toBe('clave_incorrecta');
+    expect(servidor.hojas.get('Cuentas')!.filas).toHaveLength(1);
+  });
+  it('un administrador con usuario entra al panel, pero no cambia su acceso ni el de la cuenta dueña', () => {
+    crearAdmin();
+    const luis = estrenar('luis');
+    expect(servidor.pedir('sesion.ver', {}, luis).datos).toEqual({ correo: 'luis', nombre: 'Luis Mora' });
+    expect(codigoDe(servidor.pedir('administradores.eliminar', { id: 'luis' }, luis))).toBe('sin_permiso');
+    expect(codigoDe(servidor.pedir('administradores.eliminar', { id: DUENO }, luis))).toBe('sin_permiso');
+    expect(codigoDe(crearAdmin({ id: DUENO, usuario: 'otra' }, luis))).toBe('sin_permiso');
+    expect(codigoDe(crearAdmin({ id: 'luis', clave: '', activo: false }, luis))).toBe('sin_permiso');
+    expect(crearAdmin({ usuario: '', clave: '', correo: 'ana@gmail.com', nombre: 'Ana Gil' }, luis).datos).toMatchObject({ id: 'ana@gmail.com', propietario: false });
+    expect(servidor.pedir('sesion.ver', {}, crearToken({ email: 'ana@gmail.com' })).ok).toBe(true);
+    expect(servidor.pedir('administradores.eliminar', { id: 'luis' }, crearToken()).ok).toBe(true);
+    expect(codigoDe(servidor.pedir('sesion.ver', {}, luis))).toBe('sesion_invalida');
+    expect(servidor.pedir('administradores.listar', {}, crearToken()).datos.map((a: { id: string }) => a.id)).toEqual([DUENO, 'ana@gmail.com']);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Acceso de administradores. La web envía el token de identidad que entrega
- * "Iniciar sesión con Google"; aquí se comprueba su firma y se exige que el
- * correo esté activo en la pestaña Administradores.
+ * "Iniciar sesión con Google", o el de Cuentas.js si entró con usuario y contraseña.
+ * Aquí se comprueba su firma y se exige que esté activo en la pestaña Administradores.
  */
 const URL_LLAVES_GOOGLE = 'https://www.googleapis.com/oauth2/v3/certs';
 // Prefijo ASN.1 de SHA-256 en una firma RSA PKCS#1 v1.5.
@@ -10,18 +10,17 @@ const PREFIJO_SHA256 = '3031300d060960864801650304020105000420';
 function exigirAdministrador(token) {
   const identidad = verificarToken(token);
   const admin = leerFilas('Administradores').find(
-    (fila) =>
-      String(fila.correo).toLowerCase() === identidad.correo &&
-      String(fila.activo).toLowerCase() === 'si'
+    (fila) => esSuFila(fila, identidad) && String(fila.activo).toLowerCase() === 'si'
   );
   if (!admin) throw errorApi('sin_permiso', 'Esta cuenta no tiene acceso al panel.');
-  return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre };
+  // `correo` identifica a quien hizo cada cambio; sin correo, es su nombre de usuario.
+  return { correo: identidad.correo || identidad.usuario, nombre: admin.nombre || identidad.nombre };
 }
 
 /** Quien atiende la mesa solo puede registrar: no ve la lista ni el panel. */
 function exigirMesa(token) {
   const identidad = verificarToken(token);
-  if (!correosDeMesa(configuracionVigente()).includes(identidad.correo)) {
+  if (!identidad.correo || !correosDeMesa(configuracionVigente()).includes(identidad.correo)) {
     throw errorApi('sin_permiso', 'Este correo no está autorizado para registrar en la mesa. Pide al administrador que lo agregue en Configuración.');
   }
   return identidad;
@@ -30,6 +29,7 @@ function exigirMesa(token) {
 function verificarToken(token) {
   const vencida = () => errorApi('sesion_invalida', 'Inicia sesión de nuevo.');
   const partes = typeof token === 'string' ? token.split('.') : [];
+  if (partes[0] === PREFIJO_SESION) return verificarSesion(partes);
   if (partes.length !== 3) throw vencida();
 
   let encabezado, contenido, firma;

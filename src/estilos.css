@@ -127,9 +127,12 @@ input[type='color'] { padding: 4px; }
 .con-icono { position: relative; display: block !important; }
 .con-icono svg { position: absolute; left: 12px; bottom: 11px; color: var(--suave); font-size: 18px; pointer-events: none; }
 .con-icono input { padding-left: 38px !important; }
+.con-accion { position: relative; display: block; }
+.con-accion input { padding-right: 76px !important; }
+.con-accion button { position: absolute; inset: 1px 1px 1px auto; min-width: 64px; padding: 0 12px; border: 0; background: none; color: var(--principal-texto); font: inherit; cursor: pointer; }
 .campos label.casilla { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; font-weight: 400; line-height: 1.5; }
 .casilla input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--principal); }
-.secciones label.interruptor, .secciones label.opcion { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; cursor: pointer; }
+.secciones label.interruptor, .secciones label.opcion, .campos label.opcion { display: flex; align-items: flex-start; gap: 12px; font-size: 13.5px; cursor: pointer; }
 .interruptor small, .opcion small { display: block; margin-top: 2px; }
 .interruptor input {
   appearance: none; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 99px; background: #c3c8d0; position: relative; cursor: pointer; transition: background 0.15s;
@@ -138,7 +141,7 @@ input[type='color'] { padding: 4px; }
 .interruptor input:checked { background: var(--principal-texto); }
 .interruptor input:checked::after { transform: translateX(16px); }
 .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.secciones label.opcion { padding: 14px; border: 1px solid var(--linea); border-radius: 10px; }
+.secciones label.opcion, .campos label.opcion { padding: 14px; border: 1px solid var(--linea); border-radius: 10px; }
 .opcion input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--principal-texto); }
 .opcion:has(input:checked) { border-color: var(--principal-texto); background: var(--principal-50); }
 
@@ -328,10 +331,10 @@ input[type='color'] { padding: 4px; }
 .barras p span { font-weight: 500; overflow-wrap: anywhere; }
 .barras i { display: block; height: 7px; margin: 5px 0 3px; border-radius: 99px; background: var(--linea-2); overflow: hidden; }
 .barras b { display: block; height: 100%; border-radius: 99px; background: var(--principal); }
-.revisar > div, .confirmacion dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--linea-2); }
+.revisar > div, .entrega > div, .confirmacion dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--linea-2); }
 .revisar > div:last-child { border: 0; }
-.revisar dt, .confirmacion dt { color: var(--suave); }
-.revisar dd, .confirmacion dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.revisar dt, .entrega dt, .confirmacion dt { color: var(--suave); }
+.revisar dd, .entrega dd, .confirmacion dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .proximos { margin-top: 18px; }
 .proximos ul { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .proximos li { display: flex; gap: 12px; align-items: center; }
@@ -345,6 +348,11 @@ input[type='color'] { padding: 4px; }
 .ingreso-portada svg { width: 34px; height: 34px; padding: 7px; border-radius: 9px; background: color-mix(in srgb, currentcolor 16%, transparent); }
 .ingreso > main { width: min(400px, 100%); margin: auto; padding: 40px 24px; display: grid; gap: 14px; justify-items: start; }
 .ingreso h1 { margin-top: 18px; font-size: 26px; }
+.entrega dd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; user-select: all; }
+.ingreso form { width: 100%; }
+.ingreso .aviso:empty { display: none; }
+.separador { width: 100%; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.separador::before, .separador::after { content: ''; flex: 1; height: 1px; background: var(--linea); }
 .ingreso > main > p { color: var(--suave); }
 
 /* Asistentes */

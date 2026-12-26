@@ -1,13 +1,13 @@
 /**
- * Líderes y sus listados. El administrador crea a cada líder con su correo de Google;
- * el líder entra con esa cuenta y solo ve y cambia su propio listado.
+ * Líderes y sus listados. El administrador crea a cada líder con su correo de Google o con
+ * un usuario y contraseña; el líder entra con esa cuenta y solo ve y cambia su propio listado.
  */
 const ZONAS = ['Casco urbano', 'Barrio', 'Comuna', 'Corregimiento', 'Vereda', 'Caserío', 'Centro poblado', 'Inspección', 'Otro'];
 
 function exigirLider(token) {
   const identidad = verificarToken(token);
   const lider = leerFilas('Lideres').find(
-    (fila) => String(fila.correo).toLowerCase() === identidad.correo && String(fila.activo).toLowerCase() === 'si'
+    (fila) => esSuFila(fila, identidad) && String(fila.activo).toLowerCase() === 'si'
   );
   if (!lider) throw errorApi('sin_permiso', 'Esta cuenta no tiene acceso como líder. Pide al administrador que la agregue o la active.');
   return lider;
@@ -17,6 +17,7 @@ function liderParaPanel(fila) {
   return {
     id: fila.id,
     correo: fila.correo,
+    usuario: fila.usuario || '',
     nombre: fila.nombre,
     documento: String(fila.documento),
     celular: String(fila.celular),
@@ -49,19 +50,20 @@ function listarLideres() {
 
 /** El administrador puede dejar datos en blanco: el líder los completa al entrar. */
 function guardarLider(datos, admin) {
-  const campos = Object.assign(validarLider(datos, false), {
-    correo: textoCorto(datos.correo, 120).toLowerCase(),
+  const campos = Object.assign(validarLider(datos, false), validarIngreso(datos), {
     activo: datos.activo === false ? 'no' : 'si',
   });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(campos.correo)) throw errorApi('datos_invalidos', 'Escribe el correo de Google con el que entrará el líder.');
   return conBloqueo(() => {
     const lideres = leerFilas('Lideres');
-    if (lideres.some((fila) => fila.correo === campos.correo && fila.id !== datos.id)) {
+    if (campos.correo && lideres.some((fila) => fila.correo === campos.correo && fila.id !== datos.id)) {
       throw errorApi('ya_registrado', 'Ya hay un líder con ese correo.');
     }
+    const antes = lideres.find((fila) => fila.id === datos.id);
+    if (datos.id && !antes) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
+    actualizarCuenta(antes, campos, datos.clave);
     let lider;
-    if (datos.id) {
-      lider = Object.assign({}, lideres.find((fila) => fila.id === datos.id), campos);
+    if (antes) {
+      lider = Object.assign({}, antes, campos);
       reemplazarFila('Lideres', datos.id, lider);
     } else {
       lider = Object.assign(campos, { id: Utilities.getUuid(), creado_por: admin.correo, creado_en: new Date().toISOString() });
@@ -72,7 +74,7 @@ function guardarLider(datos, admin) {
   });
 }
 
-/** El líder no puede cambiar su correo ni activarse. */
+/** El líder no puede cambiar su correo ni su usuario, ni activarse. */
 function guardarPerfil(datos, lider) {
   const campos = validarLider(datos, true);
   return conBloqueo(() => {
@@ -88,7 +90,9 @@ function eliminarLider(id) {
     if (leerFilas('Personas').some((fila) => fila.lider_id === id)) {
       throw errorApi('con_personas', 'Este líder tiene personas en su listado. Desactívalo para quitarle el acceso sin perder la información.');
     }
+    const lider = leerFilas('Lideres').find((fila) => fila.id === id);
     eliminarFila('Lideres', id);
+    eliminarCuenta(lider.usuario);
     return { id };
   });
 }

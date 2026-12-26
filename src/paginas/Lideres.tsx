@@ -4,11 +4,12 @@ import { api, type Lider } from '../api';
 import { normalizar } from '../texto';
 import { Avatar } from './Avatar';
 import { CamposLider } from './CamposLider';
+import { CamposIngreso, EntregarClave, prepararClave, type DatosIngreso, type Entrega } from './CamposIngreso';
 import { describirZona, TERRITORIO_VACIO } from './CamposTerritorio';
 import { Confirmar, Dialogo } from './Dialogo';
 import type { Acceso } from './Marco';
 
-const VACIO = { nombre: '', correo: '', documento: '', celular: '', sector: '', activo: true, ...TERRITORIO_VACIO };
+const VACIO = { nombre: '', correo: '', usuario: '', documento: '', celular: '', sector: '', activo: true, ...TERRITORIO_VACIO };
 
 export function Lideres({ acceso }: { acceso: Acceso }) {
   const [lideres, setLideres] = useState<Lider[]>();
@@ -17,6 +18,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   const [editando, setEditando] = useState<Lider | 'nuevo'>();
   const [porEliminar, setPorEliminar] = useState<Lider>();
   const [eliminando, setEliminando] = useState(false);
+  const [entrega, setEntrega] = useState<Entrega>();
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
 
@@ -27,7 +29,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   }, []);
 
   const enlace = `${window.location.origin}${window.location.pathname}#/lider`;
-  const visibles = lideres?.filter((l) => normalizar(`${l.nombre} ${l.correo} ${l.documento} ${l.sector} ${l.ciudad}`).includes(normalizar(busqueda.trim())));
+  const visibles = lideres?.filter((l) => normalizar(`${l.nombre} ${l.correo} ${l.usuario} ${l.documento} ${l.sector} ${l.ciudad}`).includes(normalizar(busqueda.trim())));
 
   const eliminar = async (lider: Lider) => {
     setError('');
@@ -48,7 +50,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
       <div className="titulo">
         <div>
           <h1>Líderes</h1>
-          <p>Crea a cada líder con su correo de Google. Solo verá su propio listado.</p>
+          <p>Crea a cada líder con su correo de Google o con un usuario. Solo verá su propio listado.</p>
         </div>
         <div className="fila">
           <button
@@ -67,7 +69,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
         <>
           <div className="fila filtros">
             <label>Buscar
-              <span className="con-icono"><MdSearch /><input type="search" placeholder="Nombre, correo, documento, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></span>
+              <span className="con-icono"><MdSearch /><input type="search" placeholder="Nombre, correo, usuario, documento, sector o ciudad" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></span>
             </label>
           </div>
           <section className="tarjeta tabla">
@@ -79,7 +81,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
                   {visibles.map((l) => (
                     <tr key={l.id}>
                       <th scope="row"><div className="persona"><Avatar nombre={l.nombre} /><span>{l.nombre}{l.documento && <small>Doc. {l.documento}</small>}</span></div></th>
-                      <td>{l.celular || 'Sin celular'}<small>{l.correo}</small></td>
+                      <td>{l.celular || 'Sin celular'}<small>{l.usuario ? `Usuario: ${l.usuario}` : l.correo}</small></td>
                       <td>{l.sector || <small>Sin definir</small>}</td>
                       <td>{l.ciudad ? `${l.ciudad}, ${l.departamento}` : <small>Sin definir</small>}<small>{describirZona(l)}</small></td>
                       <td><span className={`estado ${l.activo ? (l.completo ? 'abierto' : 'programado') : ''}`}>{l.activo ? (l.completo ? 'Activo' : 'Faltan datos') : 'Inactivo'}</span></td>
@@ -105,12 +107,14 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
           sectores={sectores}
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
-          alGuardar={(lider) => {
+          alGuardar={(lider, temporal) => {
             setLideres((lista = []) => [...lista.filter((otro) => otro.id !== lider.id), lider].sort((a, b) => a.nombre.localeCompare(b.nombre)));
             setEditando(undefined);
+            if (temporal) setEntrega({ nombre: lider.nombre, usuario: lider.usuario, temporal });
           }}
         />
       )}
+      {entrega && <EntregarClave entrega={entrega} enlace={enlace} alCerrar={() => setEntrega(undefined)} />}
       {porEliminar && (
         <Confirmar
           titulo="Eliminar al líder"
@@ -130,11 +134,11 @@ interface FormularioProps {
   sectores: string[];
   acceso: Acceso;
   alCerrar: () => void;
-  alGuardar: (lider: Lider) => void;
+  alGuardar: (lider: Lider, temporal: string) => void;
 }
 
 function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: FormularioProps) {
-  const [datos, setDatos] = useState<typeof VACIO & { id?: string }>(lider ?? VACIO);
+  const [datos, setDatos] = useState<typeof VACIO & DatosIngreso & { id?: string }>(lider ?? VACIO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -143,7 +147,8 @@ function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: Formulario
     setGuardando(true);
     setError('');
     try {
-      alGuardar(await api.guardarLider(datos, acceso.token));
+      const { temporal, clave } = await prepararClave(datos, lider?.usuario);
+      alGuardar(await api.guardarLider({ ...datos, clave }, acceso.token), temporal);
     } catch (e) {
       setError(acceso.fallo(e));
       setGuardando(false);
@@ -154,10 +159,8 @@ function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: Formulario
     <Dialogo titulo={lider ? 'Editar líder' : 'Nuevo líder'} ancho alCerrar={alCerrar}>
       <form onSubmit={guardar} className="campos">
         <div className="dialogo-cuerpo">
-          <p className="nota">Basta con el nombre y el correo. Lo que dejes en blanco lo completa el líder la primera vez que entre.</p>
-          <label>Correo de Google con el que entrará
-            <input type="email" required maxLength={120} autoComplete="off" placeholder="nombre@gmail.com" value={datos.correo} onChange={(e) => setDatos({ ...datos, correo: e.target.value })} />
-          </label>
+          <p className="nota">Basta con el nombre y la forma de entrar. Lo que dejes en blanco lo completa el líder la primera vez que entre.</p>
+          <CamposIngreso datos={datos} usuarioActual={lider?.usuario} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
           <div className="rejilla">
             <CamposLider datos={datos} sectores={sectores} opcional cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
           </div>

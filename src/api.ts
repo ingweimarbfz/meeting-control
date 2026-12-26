@@ -154,7 +154,9 @@ export interface DatosLider extends Territorio {
 
 export interface Lider extends DatosLider {
   id: string;
+  /** Entra con su correo de Google o con un usuario y contraseña; el otro queda vacío. */
   correo: string;
+  usuario: string;
   activo: boolean;
   /** Ya tiene todos sus datos y puede agregar personas. */
   completo: boolean;
@@ -195,7 +197,28 @@ export interface ResumenLideres {
   sinContacto: number;
 }
 
+/** Lo que se guarda para que alguien pueda entrar. `clave` ya va derivada; vacía no la cambia. */
+export interface DatosAcceso {
+  id?: string;
+  nombre: string;
+  correo: string;
+  usuario: string;
+  clave: string;
+  activo: boolean;
+}
+
+export interface CuentaAdministrador {
+  id: string;
+  nombre: string;
+  correo: string;
+  usuario: string;
+  activo: boolean;
+  /** Dueño de la hoja de datos: su acceso no se puede quitar. */
+  propietario: boolean;
+}
+
 export interface Administrador {
+  /** Su correo o, si entra con contraseña, su usuario. */
   correo: string;
   nombre: string;
 }
@@ -227,6 +250,12 @@ export const api = {
   verEvento: (codigo: string) => pedir<EventoPublico>('evento.ver', { codigo }),
   registrar: (registro: Registro, token?: string) => pedir<Recibo>('asistencia.registrar', registro, token),
   verMesa: (token: string) => pedir<Administrador>('mesa.ver', {}, token),
+  // Las claves llegan derivadas con `derivarClave`: la contraseña no sale del navegador.
+  entrar: (usuario: string, clave: string) => pedir<{ token?: string; temporal?: true }>('sesion.entrar', { usuario, clave }),
+  cambiarClave: (usuario: string, clave: string, nueva: string) => pedir<{ token: string }>('sesion.cambiarClave', { usuario, clave, nueva }),
+  listarAdministradores: (token: string) => pedir<CuentaAdministrador[]>('administradores.listar', {}, token),
+  guardarAdministrador: (datos: DatosAcceso, token: string) => pedir<CuentaAdministrador>('administradores.guardar', datos, token),
+  eliminarAdministrador: (id: string, token: string) => pedir<{ id: string }>('administradores.eliminar', { id }, token),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
@@ -237,7 +266,7 @@ export const api = {
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
   listarLideres: (token: string) => pedir<Lider[]>('lideres.listar', {}, token),
-  guardarLider: (datos: DatosLider & { id?: string; correo: string; activo: boolean }, token: string) => pedir<Lider>('lideres.guardar', datos, token),
+  guardarLider: (datos: DatosLider & DatosAcceso, token: string) => pedir<Lider>('lideres.guardar', datos, token),
   eliminarLider: (id: string, token: string) => pedir<{ id: string }>('lideres.eliminar', { id }, token),
   verLider: (token: string) => pedir<PerfilLider>('lider.ver', {}, token),
   guardarPerfil: (datos: DatosLider, token: string) => pedir<PerfilLider>('lider.perfil', datos, token),

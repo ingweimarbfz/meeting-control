@@ -15,6 +15,11 @@ function instalar() {
     propiedades.setProperty('HOJA_ID', libro.getId());
   }
 
+  // Sin este secreto no sirven las contraseñas guardadas: no lo borres ni lo compartas.
+  if (!propiedades.getProperty('SECRETO_CUENTAS')) {
+    propiedades.setProperty('SECRETO_CUENTAS', Utilities.getUuid() + Utilities.getUuid());
+  }
+
   Object.keys(HOJAS).forEach((nombre) => {
     const existente = libro.getSheetByName(nombre);
     const columnas = HOJAS[nombre];

@@ -2,7 +2,7 @@
 
 Registro de asistencia a eventos: cada persona escanea un QR y se registra desde su celular. Solo los administradores ven los datos y el panel.
 
-- **Web** (`src/`): React y Vite, pensada para GitHub Pages.
+- **Web** (`src/`): React y Vite. Es un sitio estático.
 - **Servidor** (`apps-script/`): Google Apps Script. Guarda los registros en una hoja de cálculo privada.
 - **Logo** (`public/logo.svg`): el que se usa mientras no se suba otro en Configuración.
 
@@ -58,7 +58,7 @@ El servidor guarda por lotes y en turnos: quien obtiene el turno escribe lo suyo
 
 ## Líderes y listados
 
-1. En **Líderes**, el administrador crea a cada líder con su nombre y su correo de Google, y le envía el enlace de ingreso (`#/lider`).
+1. En **Líderes**, el administrador crea a cada líder con su nombre y su correo de Google o un usuario, y le envía el enlace de ingreso (`#/lider`).
 2. La primera vez, el líder completa sus datos: documento, celular, sector, departamento, ciudad y tipo de zona (barrio, corregimiento, vereda, caserío…).
 3. Después agrega a las personas a su cargo con sus datos de contacto. No se pide ubicación GPS.
 
@@ -71,9 +71,24 @@ Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA de
 
 ## Administradores
 
-Se manejan en la pestaña **Administradores** de la hoja: correo, nombre y `si` en la columna `activo`. Escribe `no` para quitar el acceso; se aplica de inmediato. Deben ser cuentas de Gmail o de Google Workspace.
+Se manejan en **Administradores**. Ven y cambian todo. La cuenta dueña de la hoja no se puede quitar desde el panel, y nadie cambia su propio acceso.
 
 Quien tenga acceso a la hoja también puede ver los datos: no la compartas con enlace.
+
+## Ingreso con usuario y contraseña
+
+Los líderes y administradores entran con su cuenta de Google o, si no tienen correo, con un usuario.
+
+1. Al crear a la persona, elige **Con usuario y contraseña**. Al guardar aparece una contraseña temporal, solo esa vez, para entregársela.
+2. La primera vez, la persona crea su propia contraseña. La temporal no abre sesión.
+3. Si la olvida o se bloquea, edítala y marca **Crear una contraseña temporal nueva**.
+
+- La contraseña no sale del navegador: se envía una clave derivada de ella (PBKDF2, 600.000 vueltas). La pestaña **Cuentas** guarda solo su huella.
+- Las huellas dependen de `SECRETO_CUENTAS`, en las propiedades del script. Lo crea `instalar`. Si se borra o cambia, hay que renovar todas las contraseñas.
+- Cinco intentos fallidos bloquean el usuario por 15 minutos. La sesión dura hasta 8 horas y se cierra al cambiar la contraseña.
+- La mesa de registro usa solo cuentas de Google.
+
+**No publiques este ingreso en GitHub Pages:** GitHub [pide no usarlo para enviar contraseñas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 
 ## Privacidad
 

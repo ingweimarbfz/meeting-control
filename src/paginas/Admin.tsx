@@ -1,5 +1,6 @@
-import { MdBadge, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdSettings } from 'react-icons/md';
+import { MdAdminPanelSettings, MdBadge, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdSettings } from 'react-icons/md';
 import { api, type Configuracion as DatosMarca } from '../api';
+import { Administradores } from './Administradores';
 import { Asistentes } from './Asistentes';
 import { Configuracion } from './Configuracion';
 import { Dashboard } from './Dashboard';
@@ -13,7 +14,7 @@ const MENU = [
   ['General', [['dashboard', 'Dashboard', MdDashboard]]],
   ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups]]],
   ['Líderes', [['resumen-lideres', 'Dashboard de líderes', MdInsights], ['lideres', 'Líderes', MdBadge], ['listados', 'Listados', MdContacts]]],
-  ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
+  ['Sistema', [['administradores', 'Administradores', MdAdminPanelSettings], ['configuracion', 'Configuración', MdSettings]]],
 ] as const;
 
 interface Props {
@@ -29,13 +30,13 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
       base="admin"
       rol="Administrador"
       titulo="Panel de administración"
-      texto="Entra con la cuenta de Google autorizada como administrador."
+      texto="Entra con tu cuenta de Google o con tu usuario, según te autorizaron."
       menu={MENU}
       seccion={seccion}
       marca={marca}
       entrar={api.verSesion}
     >
-      {(acceso, _admin, actual) => (
+      {(acceso, admin, actual) => (
         <>
           {actual === 'dashboard' && <Dashboard acceso={acceso} />}
           {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} />}
@@ -43,6 +44,7 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
           {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
           {actual === 'lideres' && <Lideres acceso={acceso} />}
           {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
+          {actual === 'administradores' && <Administradores acceso={acceso} propio={admin.correo} />}
           {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
         </>
       )}

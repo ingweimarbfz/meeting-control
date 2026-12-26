@@ -1,6 +1,6 @@
 // Ejecuta el servidor real de apps-script/ sobre sustitutos en memoria de los
 // servicios de Google, para probarlo sin una cuenta.
-import { createHash, createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { createHash, createHmac, createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -71,6 +71,8 @@ export function crearServidor() {
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
       computeDigest: (_a: string, texto: string) => conSigno(createHash('sha256').update(texto).digest()),
+      computeHmacSha256Signature: (texto: string, llave: string) => conSigno(createHmac('sha256', llave).update(texto).digest()),
+      base64EncodeWebSafe: (texto: string) => Buffer.from(texto).toString('base64url'),
       base64DecodeWebSafe: (texto: string) => conSigno(Buffer.from(texto, 'base64url')),
       getUuid: () => randomUUID(),
       newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8') }),
@@ -91,6 +93,7 @@ export function crearServidor() {
   const recibir = (cuerpo: string) => servidor.doPost({ postData: { contents: cuerpo } }).texto;
   return {
     estado,
+    propiedades,
     hojas,
     instalar: servidor.instalar,
     cache,

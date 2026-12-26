@@ -16,7 +16,7 @@ const HOJAS = {
   ],
   Lideres: [
     'id', 'correo', 'nombre', 'documento', 'celular', 'sector', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre',
-    'activo', 'creado_por', 'creado_en',
+    'activo', 'creado_por', 'creado_en', 'usuario',
   ],
   Personas: [
     'id', 'lider_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
@@ -24,7 +24,8 @@ const HOJAS = {
     'creado_en', 'actualizado_en',
   ],
   Configuracion: ['clave', 'valor'],
-  Administradores: ['correo', 'nombre', 'activo'],
+  Administradores: ['correo', 'nombre', 'activo', 'usuario', 'creado_por', 'creado_en'],
+  Cuentas: ['id', 'sal', 'huella', 'temporal', 'cambiada_en'],
 };
 
 function propiedad(nombre) {
