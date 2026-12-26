@@ -59,7 +59,7 @@ function agregarAsistente(datos, admin) {
 }
 
 // Puestos de la cola en la caché. Apps Script atiende como máximo 30 solicitudes a la vez.
-const PUESTOS = Array.from({ length: 80 }, (_valor, i) => 'cola_' + i);
+const PUESTOS = Array.from({ length: 200 }, (_valor, i) => 'cola_' + i);
 const SEGUNDOS_EN_COLA = 60;
 
 /**
@@ -74,13 +74,21 @@ const SEGUNDOS_EN_COLA = 60;
 function guardarAsistente(evento, asistente, maximo) {
   const cache = CacheService.getScriptCache();
   const propia = { turno: Utilities.getUuid(), maximo: maximo || 0, asistente: Object.assign(asistente, { evento_id: evento.id }) };
-  cache.put(PUESTOS[Math.floor(Math.random() * PUESTOS.length)], JSON.stringify(propia), SEGUNDOS_EN_COLA);
+  const encolar = () =>
+    cache.put(PUESTOS[Math.floor(Math.random() * PUESTOS.length)], JSON.stringify(propia), SEGUNDOS_EN_COLA);
+  encolar();
 
   const bloqueo = LockService.getScriptLock();
   const limite = Date.now() + 20000;
+  let revisar = Date.now() + 2500;
   while (Date.now() < limite) {
     const guardada = cache.get('respuesta_' + propia.turno);
     if (guardada) return abrirRespuesta(JSON.parse(guardada));
+    // Si tarda, su puesto pudo pisarse. Repetirlo no duplica: el id del registro es el mismo.
+    if (Date.now() > revisar) {
+      encolar();
+      revisar = Date.now() + 2500;
+    }
     if (!bloqueo.tryLock(500)) continue;
     try {
       // Pudo guardarla otra solicitud mientras esta esperaba.
@@ -101,6 +109,8 @@ function abrirRespuesta(respuesta) {
 /** Necesita el turno. Devuelve la respuesta de la solicitud propia y deja en la caché las demás. */
 function guardarLote(propia, cache) {
   const cola = cache.getAll(PUESTOS);
+  // Se vacían de una vez, para no borrar a quien ocupe un puesto mientras se escribe.
+  cache.removeAll(Object.keys(cola));
   const ajenas = Object.values(cola).map((texto) => JSON.parse(texto)).filter((otra) => otra.turno !== propia.turno);
   const filas = leerFilas('Asistentes');
   const guardadas = filas.length;
@@ -112,7 +122,6 @@ function guardarLote(propia, cache) {
   // Nadie recibe una confirmación antes de que su registro esté en la hoja.
   SpreadsheetApp.flush();
   cache.putAll(respuestas, SEGUNDOS_EN_COLA);
-  cache.removeAll(Object.keys(cola));
   return JSON.parse(respuestas['respuesta_' + propia.turno]);
 }
 
