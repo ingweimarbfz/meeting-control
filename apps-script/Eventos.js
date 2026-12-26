@@ -159,6 +159,10 @@ function textoCorto(valor, maximo) {
   return String(valor == null ? '' : valor).trim().slice(0, maximo);
 }
 
+function correoValido(correo) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+}
+
 function coordenadaValida(valor, limite) {
   return typeof valor === 'number' && Math.abs(valor) <= limite;
 }

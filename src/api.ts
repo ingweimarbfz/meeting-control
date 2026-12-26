@@ -195,6 +195,14 @@ export interface ResumenLideres {
   sinContacto: number;
 }
 
+export interface CuentaAdministrador {
+  correo: string;
+  nombre: string;
+  activo: boolean;
+  /** Dueño de la hoja de datos: su acceso no se puede quitar. */
+  propietario: boolean;
+}
+
 export interface Administrador {
   correo: string;
   nombre: string;
@@ -228,6 +236,10 @@ export const api = {
   registrar: (registro: Registro, token?: string) => pedir<Recibo>('asistencia.registrar', registro, token),
   verMesa: (token: string) => pedir<Administrador>('mesa.ver', {}, token),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
+  listarAdministradores: (token: string) => pedir<CuentaAdministrador[]>('administradores.listar', {}, token),
+  guardarAdministrador: (datos: { anterior?: string; correo: string; nombre: string; activo: boolean }, token: string) =>
+    pedir<CuentaAdministrador>('administradores.guardar', datos, token),
+  eliminarAdministrador: (correo: string, token: string) => pedir<{ correo: string }>('administradores.eliminar', { correo }, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
   guardarEvento: (datos: DatosEvento, token: string) => pedir<Evento>('eventos.guardar', datos, token),

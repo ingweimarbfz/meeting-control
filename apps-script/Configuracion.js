@@ -91,7 +91,7 @@ function validarConfiguracion(datos) {
     throw invalida('El máximo de registros por celular debe ser un número entre 1 y 500.');
   }
   const correos = correosDeMesa(configuracion);
-  if (!correos.every((correo) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) {
+  if (!correos.every(correoValido)) {
     throw invalida('Revisa los correos de la mesa de registro.');
   }
   if (configuracion.modoRegistro === 'mesa' && !correos.length) {

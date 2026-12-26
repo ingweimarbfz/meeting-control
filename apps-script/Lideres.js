@@ -53,7 +53,7 @@ function guardarLider(datos, admin) {
     correo: textoCorto(datos.correo, 120).toLowerCase(),
     activo: datos.activo === false ? 'no' : 'si',
   });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(campos.correo)) throw errorApi('datos_invalidos', 'Escribe el correo de Google con el que entrará el líder.');
+  if (!correoValido(campos.correo)) throw errorApi('datos_invalidos', 'Escribe el correo de Google con el que entrará el líder.');
   return conBloqueo(() => {
     const lideres = leerFilas('Lideres');
     if (lideres.some((fila) => fila.correo === campos.correo && fila.id !== datos.id)) {
