@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, type Configuracion } from './api';
 import { conCopia } from './local';
 import { variablesDeMarca } from './marca';
-import { Admin } from './paginas/Admin';
 import { Evento } from './paginas/Evento';
 import { Mensaje } from './paginas/Mensaje';
+
+// Los asistentes no descargan el panel ni el mapa.
+const Admin = lazy(() => import('./paginas/Admin').then((m) => ({ default: m.Admin })));
 
 function useRuta() {
   const leer = () => window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -35,5 +37,5 @@ export function App() {
   if (seccion === 'admin') pagina = <Admin seccion={detalle} id={id} marca={marca} alCambiarMarca={setMarca} />;
   else if (seccion === 'e' && detalle) pagina = <Evento key={detalle} codigo={detalle} marca={marca} />;
   else pagina = <Mensaje titulo={marca.nombre} texto="Para registrar tu asistencia, escanea el código QR del evento." />;
-  return <div style={variablesDeMarca(marca)}>{pagina}</div>;
+  return <div className="sitio" style={variablesDeMarca(marca)}><Suspense fallback={<Mensaje titulo="Cargando…" />}>{pagina}</Suspense></div>;
 }

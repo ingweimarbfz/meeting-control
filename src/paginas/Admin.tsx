@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { MdDashboard, MdEvent, MdGroups, MdInsights, MdLogout, MdMenu, MdQrCode2, MdSettings, MdVerifiedUser } from 'react-icons/md';
 import { api, ErrorApi, type Administrador, type Configuracion as DatosMarca } from '../api';
-import { cargarGoogle, CLIENTE_GOOGLE, olvidarSesionGoogle } from '../google';
+import { leerIdentidad, olvidarSesionGoogle } from '../google';
 import { Asistentes } from './Asistentes';
+import { Avatar } from './Avatar';
+import { BotonGoogle } from './BotonGoogle';
 import { Configuracion } from './Configuracion';
 import { Dashboard } from './Dashboard';
 import { Eventos } from './Eventos';
 import { Marca } from './Marca';
 
-const SECCIONES = [
-  ['dashboard', 'Dashboard'],
-  ['eventos', 'Eventos'],
-  ['asistentes', 'Asistentes'],
-  ['configuracion', 'Configuración'],
+const MENU = [
+  ['General', [['dashboard', 'Dashboard', MdDashboard]]],
+  ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups]]],
+  ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
 ] as const;
+const SECCIONES = MENU.flatMap(([, enlaces]) => enlaces.map(([clave, nombre]) => ({ clave: clave as string, nombre })));
 
 /** Acceso que recibe cada sección. `fallo` devuelve el mensaje o cierra la sesión si venció. */
 export interface Acceso {
@@ -27,10 +30,13 @@ interface Props {
   alCambiarMarca: (marca: DatosMarca) => void;
 }
 
+const enPantallaAncha = () => window.innerWidth > 1024;
+
 export function Admin({ seccion = 'dashboard', id, marca, alCambiarMarca }: Props) {
   // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
-  const [sesion, setSesion] = useState<{ token: string; admin: Administrador }>();
+  const [sesion, setSesion] = useState<{ token: string; admin: Administrador; foto: string }>();
   const [aviso, setAviso] = useState('');
+  const [menu, setMenu] = useState(enPantallaAncha);
 
   const salir = (mensaje = '') => {
     olvidarSesionGoogle();
@@ -39,7 +45,7 @@ export function Admin({ seccion = 'dashboard', id, marca, alCambiarMarca }: Prop
   };
 
   if (!sesion) {
-    return <Ingreso marca={marca} aviso={aviso} alEntrar={(token, admin) => setSesion({ token, admin })} />;
+    return <Ingreso marca={marca} aviso={aviso} alEntrar={(token, admin) => setSesion({ token, admin, foto: leerIdentidad(token).foto })} />;
   }
 
   const acceso: Acceso = {
@@ -51,23 +57,52 @@ export function Admin({ seccion = 'dashboard', id, marca, alCambiarMarca }: Prop
       return (error as Error).message;
     },
   };
-  const actual = SECCIONES.some(([clave]) => clave === seccion) ? seccion : 'dashboard';
+  const actual = SECCIONES.find(({ clave }) => clave === seccion) ?? SECCIONES[0];
+  const { admin, foto } = sesion;
+  const nombre = admin.nombre || admin.correo;
   return (
-    <div className="panel">
-      <nav aria-label="Principal">
-        <Marca marca={marca} />
-        {SECCIONES.map(([clave, nombre]) => (
-          <a key={clave} href={`#/admin/${clave}`} aria-current={actual === clave ? 'page' : undefined}>{nombre}</a>
-        ))}
-        <div className="cuenta">
-          <span>{sesion.admin.correo}</span>
-          <button onClick={() => salir()}>Cerrar sesión</button>
+    <div className={menu ? 'panel con-menu' : 'panel'}>
+      <aside className="menu no-imprimir" id="menu">
+        <div className="menu-marca"><Marca marca={marca} /></div>
+        <nav aria-label="Principal">
+          {MENU.map(([titulo, enlaces]) => (
+            <div key={titulo}>
+              <p>{titulo}</p>
+              {enlaces.map(([clave, texto, Icono]) => (
+                <a
+                  key={clave}
+                  href={`#/admin/${clave}`}
+                  aria-current={actual.clave === clave ? 'page' : undefined}
+                  onClick={() => { if (!enPantallaAncha()) setMenu(false); }}
+                >
+                  <Icono />{texto}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="menu-cuenta">
+          <Avatar nombre={nombre} foto={foto} />
+          <span><strong>{nombre}</strong><small>Administrador</small></span>
+          <button className="boton-icono" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={() => salir()}><MdLogout /></button>
         </div>
-      </nav>
-      {actual === 'dashboard' && <Dashboard acceso={acceso} />}
-      {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} />}
-      {actual === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
-      {actual === 'configuracion' && <Configuracion marca={marca} acceso={acceso} alGuardar={alCambiarMarca} />}
+      </aside>
+      <button className="telon no-imprimir" aria-label="Cerrar el menú" tabIndex={-1} onClick={() => setMenu(false)} />
+      <div className="cuerpo">
+        <header className="superior no-imprimir">
+          <button className="boton-icono" title="Mostrar u ocultar el menú" aria-label="Mostrar u ocultar el menú" aria-expanded={menu} aria-controls="menu" onClick={() => setMenu(!menu)}><MdMenu /></button>
+          <div>
+            <strong>{actual.nombre}</strong>
+            <small>{new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</small>
+          </div>
+          <span className="superior-correo">{admin.correo}</span>
+          <Avatar nombre={nombre} foto={foto} />
+        </header>
+        {actual.clave === 'dashboard' && <Dashboard acceso={acceso} />}
+        {actual.clave === 'eventos' && <Eventos acceso={acceso} marca={marca} />}
+        {actual.clave === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
+        {actual.clave === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
+      </div>
     </div>
   );
 }
@@ -79,44 +114,28 @@ interface IngresoProps {
 }
 
 function Ingreso({ marca, aviso, alEntrar }: IngresoProps) {
-  const boton = useRef<HTMLDivElement>(null);
   const [mensaje, setMensaje] = useState(aviso);
-  const entrar = useRef(alEntrar);
-  entrar.current = alEntrar;
-
-  useEffect(() => {
-    if (!CLIENTE_GOOGLE) {
-      setMensaje('Falta configurar el inicio de sesión de Google.');
-      return;
-    }
-    let vigente = true;
-    cargarGoogle().then(
-      (google) => {
-        if (!vigente || !boton.current) return;
-        google.initialize({
-          client_id: CLIENTE_GOOGLE,
-          callback: ({ credential }) => {
-            setMensaje('Verificando tu acceso…');
-            api.verSesion(credential).then(
-              (admin) => vigente && entrar.current(credential, admin),
-              (e: Error) => vigente && setMensaje(e.message),
-            );
-          },
-        });
-        google.renderButton(boton.current, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'es' });
-      },
-      (e: Error) => vigente && setMensaje(e.message),
-    );
-    return () => { vigente = false; };
-  }, []);
-
+  const entrar = (token: string) => {
+    setMensaje('Verificando tu acceso…');
+    api.verSesion(token).then((admin) => alEntrar(token, admin), (e: Error) => setMensaje(e.message));
+  };
   return (
-    <main className="mensaje">
-      <Marca marca={marca} />
-      <h1>Panel de administración</h1>
-      <p>Entra con la cuenta de Google autorizada como administrador.</p>
-      <div ref={boton} />
-      <p role="status">{mensaje}</p>
-    </main>
+    <div className="ingreso">
+      <section className="ingreso-portada">
+        <h2>Cada asistencia, registrada en segundos.</h2>
+        <ul>
+          <li><MdQrCode2 />Un QR por evento, activo solo durante la reunión.</li>
+          <li><MdVerifiedUser />La ubicación confirma quién está en el lugar.</li>
+          <li><MdInsights />Lista y resultados al instante, solo para administradores.</li>
+        </ul>
+      </section>
+      <main>
+        <Marca marca={marca} />
+        <h1>Panel de administración</h1>
+        <p>Entra con la cuenta de Google autorizada como administrador.</p>
+        <BotonGoogle alEntrar={entrar} alFallar={setMensaje} />
+        <p role="status" className="aviso">{mensaje}</p>
+      </main>
+    </div>
   );
 }

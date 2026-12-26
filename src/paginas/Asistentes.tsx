@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { MdDelete, MdDownload, MdGroups, MdPersonAdd, MdPrint, MdRefresh, MdSearch } from 'react-icons/md';
 import { api, type Asistente, type Configuracion, type Evento } from '../api';
 import { fechaCorta, fechaLarga, fechaYHora, hora } from '../fechas';
 import type { Acceso } from './Admin';
+import { Avatar } from './Avatar';
+import { Confirmar, Dialogo } from './Dialogo';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Props {
@@ -20,6 +23,8 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [agregando, setAgregando] = useState(false);
+  const [porEliminar, setPorEliminar] = useState<Asistente>();
+  const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
 
   const evento = eventos?.find((e) => e.id === eventoId) ?? (eventoId ? undefined : eventos?.[0]);
@@ -49,13 +54,16 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
   });
 
   const eliminar = async (a: Asistente) => {
-    if (!window.confirm(`¿Eliminar el registro de ${a.nombre}? No se puede deshacer.`)) return;
     setError('');
+    setEliminando(true);
     try {
       await api.eliminarAsistente(a.id, acceso.token);
       setAsistentes((lista) => lista?.filter((otro) => otro.id !== a.id));
     } catch (e) {
       setError(acceso.fallo(e));
+    } finally {
+      setEliminando(false);
+      setPorEliminar(undefined);
     }
   };
 
@@ -85,10 +93,10 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
           {evento && <p>{fechaLarga(evento.inicia)}, {evento.lugar}</p>}
         </div>
         <div className="fila no-imprimir">
-          <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}>Registro manual</button>
-          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargarExcel().catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'))}>Descargar Excel</button>
-          <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}>Imprimir o guardar PDF</button>
-          <button className="boton-claro" disabled={!evento} onClick={cargar}>Actualizar</button>
+          <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>
+          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargarExcel().catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'))}><MdDownload />Descargar Excel</button>
+          <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}><MdPrint />Imprimir o guardar PDF</button>
+          <button className="boton-icono con-borde" title="Actualizar" aria-label="Actualizar" disabled={!evento} onClick={cargar}><MdRefresh /></button>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
@@ -104,7 +112,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
           </select>
         </label>
         <label>Buscar
-          <input type="search" placeholder="Nombre, documento, celular o correo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          <span className="con-icono"><MdSearch /><input type="search" placeholder="Nombre, documento, celular o correo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></span>
         </label>
         <label>Mostrar
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
@@ -117,25 +125,36 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
       </div>
 
       <section className="tarjeta tabla">
-        <p>{asistentes ? `${visibles.length} de ${asistentes.length} asistentes` : !error && 'Cargando asistentes…'}</p>
+        <p className="conteo">{asistentes ? `${visibles.length} de ${asistentes.length} asistentes` : !error && 'Cargando asistentes…'}</p>
         {visibles.length > 0 && (
           <table>
-            <thead><tr><th>Persona</th><th>Contacto</th><th>Dirección</th><th>Hora</th><th>Ubicación</th><th className="no-imprimir">Acciones</th></tr></thead>
+            <thead><tr><th>Persona</th><th>Contacto</th><th>Dirección</th><th>Hora</th><th>Ubicación</th><th className="no-imprimir acciones">Acciones</th></tr></thead>
             <tbody>
               {visibles.map((a) => (
                 <tr key={a.id}>
-                  <th scope="row">{a.nombre}<small>Doc. {a.documento}, {a.sexo}</small></th>
+                  <th scope="row"><div className="persona"><Avatar nombre={a.nombre} /><span>{a.nombre}<small>Doc. {a.documento}, {a.sexo}</small></span></div></th>
                   <td>{a.celular || 'Sin celular'}<small>{a.correo}</small></td>
                   <td>{a.direccion}</td>
                   <td>{hora(a.hora)}{a.sinConexion && <small>Sin internet, por revisar</small>}</td>
-                  <td>{ubicacion(a)}{porEquipo[a.equipoId] > 1 && <small>{porEquipo[a.equipoId]} desde el mismo equipo</small>}</td>
-                  <td className="no-imprimir"><button className="enlace" onClick={() => eliminar(a)}>Eliminar</button></td>
+                  <td>{ubicacion(a)}{a.ubicacion !== 'manual' && a.registradoPor && <small>En la mesa</small>}{!a.registradoPor && porEquipo[a.equipoId] > 1 && <small>{porEquipo[a.equipoId]} desde el mismo equipo</small>}</td>
+                  <td className="no-imprimir acciones"><button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
+        {asistentes?.length === 0 && <div className="vacio"><MdGroups /><p>Todavía nadie se ha registrado en este evento.</p></div>}
       </section>
+      {porEliminar && (
+        <Confirmar
+          titulo="Eliminar el registro"
+          texto={`Se borrarán los datos de ${porEliminar.nombre} en este evento. No se puede deshacer.`}
+          accion="Eliminar"
+          ocupado={eliminando}
+          alAceptar={() => eliminar(porEliminar)}
+          alCerrar={() => setPorEliminar(undefined)}
+        />
+      )}
     </main>
   );
 }
@@ -167,23 +186,26 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
   };
 
   return (
-    <form onSubmit={guardar} className="tarjeta campos ancho no-imprimir">
-      <h2>Registro manual</h2>
-      <p>Úsalo cuando a una persona presente le falle el GPS. Quedará marcado con tu correo.</p>
-      <CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
-      <label className="casilla">
-        <input type="checkbox" required checked={datos.mayorDeEdad} onChange={(e) => setDatos({ ...datos, mayorDeEdad: e.target.checked })} />
-        Es mayor de 18 años
-      </label>
-      <label className="casilla">
-        <input type="checkbox" required checked={datos.autoriza} onChange={(e) => setDatos({ ...datos, autoriza: e.target.checked })} />
-        <span>La persona escuchó y aceptó la autorización: {marca.textoAutorizacion}</span>
-      </label>
-      <p role="alert" className="aviso error">{error}</p>
-      <div className="fila">
-        <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar registro'}</button>
-        <button type="button" className="boton-claro" onClick={alCerrar}>Cancelar</button>
-      </div>
-    </form>
+    <Dialogo titulo="Registro manual" ancho alCerrar={alCerrar}>
+      <form onSubmit={guardar} className="campos">
+        <div className="dialogo-cuerpo">
+          <p className="nota">Úsalo cuando a una persona presente le falle el GPS. Quedará marcado con tu correo.</p>
+          <div className="rejilla"><CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} /></div>
+          <label className="casilla">
+            <input type="checkbox" required checked={datos.mayorDeEdad} onChange={(e) => setDatos({ ...datos, mayorDeEdad: e.target.checked })} />
+            Es mayor de 18 años
+          </label>
+          <label className="casilla">
+            <input type="checkbox" required checked={datos.autoriza} onChange={(e) => setDatos({ ...datos, autoriza: e.target.checked })} />
+            <span>La persona escuchó y aceptó la autorización: {marca.textoAutorizacion}</span>
+          </label>
+          <p role="alert" className="aviso error">{error}</p>
+        </div>
+        <footer>
+          <button type="button" className="boton-claro" onClick={alCerrar}>Cancelar</button>
+          <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar registro'}</button>
+        </footer>
+      </form>
+    </Dialogo>
   );
 }

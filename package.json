@@ -14,13 +14,16 @@
     "servidor": "node scripts/unir-servidor.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "leaflet": "^1.9.4",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
     "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",

@@ -29,12 +29,13 @@ export function estadoAhora(evento: { inicia: string; termina: string }): Estado
 
 export interface Grupo {
   etiqueta: string;
-  cantidad: number;
+  eventos: number;
+  asistencias: number;
 }
 
-/** Cuenta eventos por semana (de lunes a domingo) o por mes, incluidos los periodos sin eventos. */
-export function agrupar(fechas: string[], por: 'semana' | 'mes', maximo = 12): Grupo[] {
-  if (!fechas.length) return [];
+/** Suma eventos y asistencias por semana (de lunes a domingo) o por mes, incluidos los periodos sin eventos. */
+export function agrupar(eventos: { inicia: string; asistentes: number }[], por: 'semana' | 'mes', maximo = 12): Grupo[] {
+  if (!eventos.length) return [];
   const inicioDe = (ms: number) => {
     const local = new Date(ms - 5 * 3600000);
     const [a, m, d] = [local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()];
@@ -44,14 +45,19 @@ export function agrupar(fechas: string[], por: 'semana' | 'mes', maximo = 12): G
     const fecha = new Date(ms);
     return por === 'mes' ? Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth() + 1, 1) : ms + 7 * 86400000;
   };
-  const inicios = fechas.map((iso) => inicioDe(Date.parse(iso)));
+  const inicios = eventos.map((evento) => inicioDe(Date.parse(evento.inicia)));
   const etiqueta = new Intl.DateTimeFormat('es-CO', {
     timeZone: 'UTC', month: 'short', ...(por === 'semana' && { day: 'numeric' }),
   });
   const grupos: Grupo[] = [];
   const ultimo = Math.max(...inicios);
   for (let inicio = Math.min(...inicios); inicio <= ultimo; inicio = siguiente(inicio)) {
-    grupos.push({ etiqueta: etiqueta.format(inicio).replace(' de ', ' '), cantidad: inicios.filter((i) => i === inicio).length });
+    const incluidos = eventos.filter((_evento, i) => inicios[i] === inicio);
+    grupos.push({
+      etiqueta: etiqueta.format(inicio).replace(' de ', ' '),
+      eventos: incluidos.length,
+      asistencias: incluidos.reduce((suma, evento) => suma + evento.asistentes, 0),
+    });
   }
   return grupos.slice(-maximo);
 }

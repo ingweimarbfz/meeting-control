@@ -1,3 +1,5 @@
+export type ModoRegistro = 'abierto' | 'mesa';
+
 export interface Configuracion {
   nombre: string;
   correoDatos: string;
@@ -6,6 +8,14 @@ export interface Configuracion {
   colorBotones: string;
   textoAutorizacion: string;
   autorizacionVersion: number;
+  modoRegistro: ModoRegistro;
+  /** 0 es sin límite. */
+  maximoPorCelular: number;
+}
+
+/** Incluye lo que solo puede ver un administrador. */
+export interface ConfiguracionCompleta extends Configuracion {
+  correosMesa: string;
 }
 
 export interface EventoPublico {
@@ -17,6 +27,8 @@ export interface EventoPublico {
   termina: string;
   estado: EstadoEvento;
   pideCodigo: boolean;
+  modo: ModoRegistro;
+  maximoPorCelular: number;
 }
 
 export type EstadoEvento = 'programado' | 'abierto' | 'cerrado';
@@ -33,6 +45,9 @@ export interface DatosEvento {
   longitud: number;
   radioM: number;
   codigoDictado: string;
+  responsable: string;
+  /** Vacío: usa la regla de Configuración. */
+  modoRegistro: ModoRegistro | '';
 }
 
 export interface Evento extends DatosEvento {
@@ -82,14 +97,42 @@ export interface Asistente {
 }
 
 export interface Panel {
-  eventos: { id: string; nombre: string; inicia: string; asistentes: number }[];
+  eventos: EventoPanel[];
+  proximos: { id: string; nombre: string; lugar: string; inicia: string }[];
   asistencias: number;
   personas: number;
   recurrentes: number;
   frecuentes: { nombre: string; eventos: number }[];
   sexos: Record<string, number>;
+  /** Asistencias por hora (0 a 23) y por día de la semana (0 es domingo). */
+  horas: Record<string, number>;
+  dias: Record<string, number>;
+  conCelular: number;
+  conCorreo: number;
   manuales: number;
+  enMesa: number;
   sinConexion: number;
+  /** El periodo anterior de igual duración; null si se ve toda la historia. */
+  anterior: { eventos: number; asistencias: number; personas: number } | null;
+}
+
+export interface EventoPanel {
+  id: string;
+  nombre: string;
+  tipo: string;
+  responsable: string;
+  inicia: string;
+  estado: EstadoEvento;
+  asistentes: number;
+  /** Personas para las que este fue su primer evento. */
+  nuevos: number;
+}
+
+export interface Recibo {
+  numero: number;
+  hora: string;
+  /** Registros que le quedan a este celular; null si no hay límite. */
+  restantes: number | null;
 }
 
 export interface Administrador {
@@ -122,7 +165,8 @@ async function pedir<T>(accion: string, datos: unknown = {}, token?: string): Pr
 export const api = {
   verConfiguracion: () => pedir<Configuracion>('configuracion.ver'),
   verEvento: (codigo: string) => pedir<EventoPublico>('evento.ver', { codigo }),
-  registrar: (registro: Registro) => pedir<{ numero: number; hora: string }>('asistencia.registrar', registro),
+  registrar: (registro: Registro, token?: string) => pedir<Recibo>('asistencia.registrar', registro, token),
+  verMesa: (token: string) => pedir<Administrador>('mesa.ver', {}, token),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
@@ -132,6 +176,7 @@ export const api = {
   agregarAsistente: (eventoId: string, datos: Persona, token: string) =>
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
-  guardarConfiguracion: (datos: Configuracion, token: string) =>
-    pedir<Configuracion>('configuracion.guardar', datos, token),
+  verConfiguracionCompleta: (token: string) => pedir<ConfiguracionCompleta>('configuracion.completa', {}, token),
+  guardarConfiguracion: (datos: ConfiguracionCompleta, token: string) =>
+    pedir<ConfiguracionCompleta>('configuracion.guardar', datos, token),
 };

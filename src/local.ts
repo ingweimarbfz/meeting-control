@@ -68,15 +68,17 @@ export function descartarPendiente(id: string) {
 
 let envio: Promise<void> | undefined;
 
-/** Envía lo guardado sin internet. Se detiene si la conexión vuelve a fallar. */
-export function enviarPendientes(): Promise<void> {
+/** Envía lo guardado en el celular. Se detiene si la conexión vuelve a fallar. Lo hecho en una mesa necesita su token. */
+export function enviarPendientes(token?: string): Promise<void> {
   envio ??= (async () => {
     for (const { registro } of verPendientes().filter((p) => !p.rechazo)) {
       try {
-        await api.registrar(registro);
+        await api.registrar(registro, token);
         descartarPendiente(registro.id);
       } catch (error) {
         if (esTemporal(error)) return;
+        // Espera a que la persona de la mesa vuelva a entrar.
+        if ((error as ErrorApi).codigo === 'sesion_invalida') continue;
         guardarPendientes(
           verPendientes().map((p) => (p.registro.id === registro.id ? { ...p, rechazo: (error as Error).message } : p)),
         );

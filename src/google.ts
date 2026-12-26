@@ -13,7 +13,6 @@ export const CLIENTE_GOOGLE: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '
 
 let carga: Promise<GoogleId> | undefined;
 
-// Se carga solo en el panel: los asistentes nunca lo descargan.
 export function cargarGoogle(): Promise<GoogleId> {
   carga ??= new Promise((listo, fallo) => {
     const script = document.createElement('script');
@@ -32,4 +31,18 @@ export function cargarGoogle(): Promise<GoogleId> {
 
 export function olvidarSesionGoogle() {
   window.google?.accounts.id.disableAutoSelect();
+}
+
+export interface Identidad {
+  nombre: string;
+  correo: string;
+  foto: string;
+}
+
+/** Lee el token solo para mostrar datos o llenar campos. Quien comprueba la firma es el servidor. */
+export function leerIdentidad(token: string): Identidad {
+  const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const { name = '', email = '', picture = '' } = JSON.parse(new TextDecoder().decode(bytes));
+  return { nombre: name, correo: email, foto: picture };
 }
