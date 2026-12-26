@@ -1,9 +1,14 @@
 import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
+import { MdAdd, MdArrowBack, MdContentCopy, MdDownload, MdEdit, MdEvent, MdGroups, MdLock, MdMyLocation, MdPrint, MdQrCode } from 'react-icons/md';
 import { api, type Configuracion, type DatosEvento, type EstadoEvento, type Evento } from '../api';
 import { aCampo, deCampo, fechaLarga, fechaYHora, hora } from '../fechas';
+import { escribirPunto, leerPunto } from '../punto';
 import { pedirUbicacion } from '../ubicacion';
 import type { Acceso } from './Admin';
+import { Avatar } from './Avatar';
+import { Confirmar } from './Dialogo';
+import { Mapa } from './Mapa';
 import { Marca } from './Marca';
 
 export const ESTADOS: Record<EstadoEvento, string> = { programado: 'Programado', abierto: 'Abierto', cerrado: 'Cerrado' };
@@ -12,6 +17,8 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
   const [eventos, setEventos] = useState<Evento[]>();
   const [vista, setVista] = useState<{ tipo: 'editar'; evento?: Evento } | { tipo: 'qr'; evento: Evento }>();
   const [error, setError] = useState('');
+  const [porCerrar, setPorCerrar] = useState<Evento>();
+  const [cerrando, setCerrando] = useState(false);
 
   useEffect(() => {
     api.listarEventos(acceso.token).then(setEventos, (e) => setError(acceso.fallo(e)));
@@ -24,12 +31,15 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
   };
 
   const cerrar = async (evento: Evento) => {
-    if (!window.confirm(`¿Cerrar ahora el registro de "${evento.nombre}"? Para reabrirlo, edita la hora de cierre.`)) return;
     setError('');
+    setCerrando(true);
     try {
       actualizar(await api.cerrarEvento(evento.id, acceso.token));
     } catch (e) {
       setError(acceso.fallo(e));
+    } finally {
+      setCerrando(false);
+      setPorCerrar(undefined);
     }
   };
 
@@ -38,6 +48,8 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
     return (
       <Formulario
         evento={vista.evento}
+        otros={eventos ?? []}
+        marca={marca}
         acceso={acceso}
         alCancelar={() => setVista(undefined)}
         alGuardar={(evento) => { actualizar(evento); setVista({ tipo: 'qr', evento }); }}
@@ -52,27 +64,31 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
           <h1>Eventos</h1>
           <p>Crea el evento, imprime el QR y ponlo a la vista durante la reunión.</p>
         </div>
-        <button className="boton" onClick={() => setVista({ tipo: 'editar' })}>Nuevo evento</button>
+        <button className="boton" onClick={() => setVista({ tipo: 'editar' })}><MdAdd />Nuevo evento</button>
       </div>
       <p role="alert" className="aviso error">{error}</p>
-      {!eventos && !error && <p>Cargando eventos…</p>}
-      {eventos?.length === 0 && <section className="tarjeta"><p>Todavía no hay eventos. Crea el primero para obtener su QR.</p></section>}
+      {!eventos && !error && <p className="cargando">Cargando eventos…</p>}
+      {eventos?.length === 0 && <section className="tarjeta vacio"><MdEvent /><p>Todavía no hay eventos. Crea el primero para obtener su QR.</p></section>}
       {eventos && eventos.length > 0 && (
         <section className="tarjeta tabla">
           <table>
-            <thead><tr><th>Evento</th><th>Registro abierto</th><th>Estado</th><th>Asistentes</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Evento</th><th>Responsable</th><th>Registro abierto</th><th>Estado</th><th>Asistentes</th><th className="acciones">Acciones</th></tr></thead>
             <tbody>
               {eventos.map((evento) => (
                 <tr key={evento.id}>
-                  <th scope="row">{evento.nombre}<small>{evento.lugar}</small></th>
+                  <th scope="row">
+                    <div className="persona"><span className="cuadro"><MdEvent /></span><span>{evento.nombre}<small>{evento.lugar}</small></span></div>
+                  </th>
+                  <td>{evento.responsable ? <div className="persona"><Avatar nombre={evento.responsable} /><span>{evento.responsable}</span></div> : <small>Sin responsable</small>}</td>
                   <td>{fechaYHora(evento.inicia)}<small>hasta {fechaYHora(evento.termina)}</small></td>
                   <td><span className={`estado ${evento.estado}`}>{ESTADOS[evento.estado]}</span></td>
-                  <td><a href={`#/admin/asistentes/${evento.id}`}>{evento.asistentes}</a></td>
-                  <td>
-                    <div className="fila">
-                      <button className="enlace" onClick={() => setVista({ tipo: 'qr', evento })}>Ver QR</button>
-                      <button className="enlace" onClick={() => setVista({ tipo: 'editar', evento })}>Editar</button>
-                      {evento.estado === 'abierto' && <button className="enlace" onClick={() => cerrar(evento)}>Cerrar registro</button>}
+                  <td><strong>{evento.asistentes}</strong></td>
+                  <td className="acciones">
+                    <div>
+                      <a className="boton-icono" title="Ver asistentes" aria-label={`Ver asistentes de ${evento.nombre}`} href={`#/admin/asistentes/${evento.id}`}><MdGroups /></a>
+                      <button className="boton-icono" title="Ver QR" aria-label={`Ver QR de ${evento.nombre}`} onClick={() => setVista({ tipo: 'qr', evento })}><MdQrCode /></button>
+                      <button className="boton-icono" title="Editar" aria-label={`Editar ${evento.nombre}`} onClick={() => setVista({ tipo: 'editar', evento })}><MdEdit /></button>
+                      {evento.estado === 'abierto' && <button className="boton-icono peligro" title="Cerrar registro" aria-label={`Cerrar registro de ${evento.nombre}`} onClick={() => setPorCerrar(evento)}><MdLock /></button>}
                     </div>
                   </td>
                 </tr>
@@ -81,23 +97,30 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
           </table>
         </section>
       )}
+      {porCerrar && (
+        <Confirmar
+          titulo="Cerrar el registro"
+          texto={`Nadie más podrá registrarse en "${porCerrar.nombre}". Para reabrirlo, edita la hora de cierre.`}
+          accion="Cerrar registro"
+          ocupado={cerrando}
+          alAceptar={() => cerrar(porCerrar)}
+          alCerrar={() => setPorCerrar(undefined)}
+        />
+      )}
     </main>
   );
 }
 
-function leerPunto(texto: string) {
-  const partes = texto.match(/^\s*\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?\s*$/);
-  return partes && { latitud: Number(partes[1]), longitud: Number(partes[2]) };
-}
-
 interface FormularioProps {
   evento?: Evento;
+  otros: Evento[];
+  marca: Configuracion;
   acceso: Acceso;
   alCancelar: () => void;
   alGuardar: (evento: Evento) => void;
 }
 
-function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) {
+function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: FormularioProps) {
   const [datos, setDatos] = useState(() => ({
     nombre: evento?.nombre ?? '',
     tipo: evento?.tipo ?? 'Reunión general',
@@ -108,6 +131,8 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
     punto: evento ? `${evento.latitud}, ${evento.longitud}` : '',
     radioM: evento?.radioM ?? 200,
     codigoDictado: evento?.codigoDictado ?? '',
+    responsable: evento?.responsable ?? '',
+    modoRegistro: evento?.modoRegistro ?? '',
   }));
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
@@ -117,10 +142,10 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
     setError('');
     setOcupado('Buscando tu ubicación…');
     try {
-      const { latitud, longitud, precision } = await pedirUbicacion();
-      cambiar({ punto: `${latitud.toFixed(6)}, ${longitud.toFixed(6)}` });
+      const { precision, ...lugar } = await pedirUbicacion();
+      cambiar({ punto: escribirPunto(lugar) });
       if (precision > 100) {
-        setError(`La ubicación tiene un error de unos ${Math.round(precision)} m. Mejor copia el punto desde Google Maps o hazlo con un celular en el lugar.`);
+        setError(`La ubicación tiene un error de unos ${Math.round(precision)} m. Arrastra el marcador hasta el lugar exacto.`);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -129,11 +154,11 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
     }
   };
 
+  const punto = leerPunto(datos.punto);
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    const punto = leerPunto(datos.punto);
-    if (!punto) return setError('Escribe el punto como latitud y longitud, por ejemplo: 4.598100, -74.076000');
+    if (!punto) return setError('Marca el punto del evento en el mapa.');
     const { punto: _punto, ...resto } = datos;
     const envio: DatosEvento = { ...resto, ...punto, id: evento?.id, inicia: deCampo(datos.inicia), termina: deCampo(datos.termina) };
     setOcupado('Guardando…');
@@ -145,9 +170,16 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
     }
   };
 
+  const responsables = [...new Set(otros.map((otro) => otro.responsable).filter(Boolean))];
+  const general = marca.modoRegistro === 'mesa' ? 'mesa de registro' : 'desde un celular';
   return (
     <main>
-      <h1>{evento ? 'Editar evento' : 'Nuevo evento'}</h1>
+      <div className="titulo">
+        <div>
+          <h1>{evento ? 'Editar evento' : 'Nuevo evento'}</h1>
+          <p>El QR funciona solo entre la hora de apertura y la de cierre.</p>
+        </div>
+      </div>
       <form onSubmit={guardar} className="tarjeta campos ancho">
         <label>Nombre del evento
           <input required maxLength={100} value={datos.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
@@ -158,6 +190,19 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
           </label>
           <label>Lugar
             <input required maxLength={100} value={datos.lugar} onChange={(e) => cambiar({ lugar: e.target.value })} />
+          </label>
+        </div>
+        <div className="fila">
+          <label>Responsable del evento
+            <input required maxLength={100} list="responsables" placeholder="Nombre de quien está a cargo" value={datos.responsable} onChange={(e) => cambiar({ responsable: e.target.value })} />
+            <datalist id="responsables">{responsables.map((nombre) => <option key={nombre} value={nombre} />)}</datalist>
+          </label>
+          <label>Quién hace el registro
+            <select value={datos.modoRegistro} onChange={(e) => cambiar({ modoRegistro: e.target.value as DatosEvento['modoRegistro'] })}>
+              <option value="">La regla general ({general})</option>
+              <option value="abierto">Cada persona, desde un celular</option>
+              <option value="mesa">Solo la mesa de registro</option>
+            </select>
           </label>
         </div>
         <label>Dirección
@@ -171,11 +216,27 @@ function Formulario({ evento, acceso, alCancelar, alGuardar }: FormularioProps) 
             <input type="datetime-local" required value={datos.termina} onChange={(e) => cambiar({ termina: e.target.value })} />
           </label>
         </div>
-        <label>Punto del evento
-          <input required placeholder="4.598100, -74.076000" value={datos.punto} onChange={(e) => cambiar({ punto: e.target.value })} />
-          <small>En Google Maps, haz clic derecho sobre el lugar y copia las coordenadas.</small>
-        </label>
-        <button type="button" className="boton-claro" disabled={Boolean(ocupado)} onClick={usarUbicacion}>Estoy en el lugar: usar mi ubicación</button>
+        <fieldset>
+          <legend>Punto del evento</legend>
+          <Mapa
+            punto={punto}
+            cerca={otros[0]}
+            radio={datos.radioM}
+            alElegir={(elegido, lugar) => setDatos((actual) => ({
+              ...actual,
+              punto: escribirPunto(elegido),
+              lugar: actual.lugar || (lugar?.nombre ?? '').slice(0, 100),
+              direccion: actual.direccion || (lugar?.direccion ?? '').slice(0, 150),
+            }))}
+          />
+          <div className="fila">
+            <label>Coordenadas o enlace de Google Maps
+              <input placeholder="4.598100, -74.076000" value={datos.punto} onChange={(e) => cambiar({ punto: e.target.value })} />
+              {datos.punto && !punto && <small className="mal">No reconocemos ese punto. Si es un enlace corto, ábrelo y copia la dirección completa del navegador.</small>}
+            </label>
+            <button type="button" className="boton-claro al-pie" disabled={Boolean(ocupado)} onClick={usarUbicacion}><MdMyLocation />Usar mi ubicación actual</button>
+          </div>
+        </fieldset>
         <div className="fila">
           <label>Radio permitido (metros)
             <input type="number" required min={50} max={2000} step={10} value={datos.radioM} onChange={(e) => cambiar({ radioM: e.target.valueAsNumber })} />
@@ -211,10 +272,10 @@ function Afiche({ evento, marca, alVolver }: { evento: Evento; marca: Configurac
       <div className="titulo no-imprimir">
         <h1>QR del evento</h1>
         <div className="fila">
-          <button className="boton" onClick={() => window.print()}>Imprimir afiche</button>
-          {qr && <a className="boton-claro" href={qr} download={`qr-${evento.codigo}.png`}>Descargar QR</a>}
-          <button className="boton-claro" onClick={copiar}>Copiar enlace</button>
-          <button className="boton-claro" onClick={alVolver}>Volver</button>
+          <button className="boton" onClick={() => window.print()}><MdPrint />Imprimir afiche</button>
+          {qr && <a className="boton-claro" href={qr} download={`qr-${evento.codigo}.png`}><MdDownload />Descargar QR</a>}
+          <button className="boton-claro" onClick={copiar}><MdContentCopy />Copiar enlace</button>
+          <button className="boton-claro" onClick={alVolver}><MdArrowBack />Volver</button>
         </div>
       </div>
       <p role="status" className="aviso no-imprimir">{copiado}</p>
@@ -225,7 +286,9 @@ function Afiche({ evento, marca, alVolver }: { evento: Evento; marca: Configurac
         {qr && <img src={qr} alt={`Código QR para registrarse en ${evento.nombre}`} />}
         <strong>{evento.nombre}</strong>
         <p>{fechaLarga(evento.inicia)} a {hora(evento.termina)}<br />{evento.lugar}</p>
-        <p>¿No tienes celular? Otra persona puede registrarte desde el suyo.</p>
+        {(evento.modoRegistro || marca.modoRegistro) === 'mesa'
+          ? <p>El registro se hace en la mesa de entrada, con tu número de documento.</p>
+          : marca.maximoPorCelular !== 1 && <p>¿No tienes celular? Otra persona puede registrarte desde el suyo.</p>}
       </article>
     </main>
   );

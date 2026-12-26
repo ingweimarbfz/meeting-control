@@ -1,8 +1,12 @@
-/** Estructura de la hoja de cálculo. El orden de las columnas es el de la hoja. */
+/**
+ * Estructura de la hoja de cálculo. El orden de las columnas es el de la hoja:
+ * una columna nueva va siempre al final, y `instalar` la agrega a las hojas ya creadas.
+ */
 const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
     'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'creado_por', 'creado_en',
+    'responsable', 'modo_registro',
   ],
   Asistentes: [
     'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
@@ -20,12 +24,21 @@ function propiedad(nombre) {
   return valor;
 }
 
+let libro;
+
 function hoja(nombre) {
-  return SpreadsheetApp.openById(propiedad('HOJA_ID')).getSheetByName(nombre);
+  // Abrir el libro tarda; se hace una sola vez por solicitud.
+  libro = libro || SpreadsheetApp.openById(propiedad('HOJA_ID'));
+  return libro.getSheetByName(nombre);
 }
 
-/** Devuelve las filas como objetos { columna: valor }. */
+/** Devuelve las filas con datos como objetos { columna: valor }. */
 function leerFilas(nombre) {
+  return leerConVacias(nombre).filter((fila) => Object.values(fila).some((valor) => valor !== ''));
+}
+
+/** Incluye las filas vacías, para que la posición corresponda al número de fila de la hoja. */
+function leerConVacias(nombre) {
   const [columnas, ...filas] = hoja(nombre).getDataRange().getValues();
   return filas.map((fila) =>
     Object.fromEntries(
@@ -42,29 +55,44 @@ function celdaSegura(valor) {
   return typeof valor === 'string' && /^\s*[=+\-@]/.test(valor) ? ' ' + valor.trim() : valor;
 }
 
-/** Agrega un objeto como fila. Todo se guarda como texto para conservar ceros y signos. */
+/** Agrega un objeto como fila. Úsala con el turno de `conBloqueo`: dos escrituras a la vez se pisan. */
 function agregarFila(nombre, datos) {
-  const destino = hoja(nombre);
-  const numero = destino.getLastRow() + 1;
-  if (numero > destino.getMaxRows()) destino.insertRowsAfter(destino.getMaxRows(), 500);
-  escribirFila(destino, numero, HOJAS[nombre], datos);
+  agregarFilas(nombre, [datos]);
+}
+
+function agregarFilas(nombre, lista) {
+  if (!lista.length) return;
+  let destino = hoja(nombre);
+  const ultima = destino.getLastRow();
+  const faltan = () => ultima + lista.length - destino.getMaxRows();
+  if (faltan() > 0) {
+    // getMaxRows recuerda el tamaño que tenía la hoja al abrir el libro. Si otra solicitud
+    // la amplió mientras esta esperaba su turno, insertar aquí dejaría un hueco en medio.
+    libro = null;
+    destino = hoja(nombre);
+    if (faltan() > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan() + 500);
+  }
+  escribirFilas(destino, ultima + 1, HOJAS[nombre], lista);
 }
 
 function reemplazarFila(nombre, id, datos) {
-  escribirFila(hoja(nombre), numeroDeFila(nombre, id), HOJAS[nombre], datos);
+  escribirFilas(hoja(nombre), numeroDeFila(nombre, id), HOJAS[nombre], [datos]);
 }
 
 function eliminarFila(nombre, id) {
   hoja(nombre).deleteRow(numeroDeFila(nombre, id));
 }
 
-function escribirFila(destino, numero, columnas, datos) {
-  const valores = columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])));
-  destino.getRange(numero, 1, 1, columnas.length).setNumberFormat('@').setValues([valores]);
+/** Todo se guarda como texto para conservar ceros y signos. */
+function escribirFilas(destino, numero, columnas, lista) {
+  const valores = lista.map((datos) =>
+    columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])))
+  );
+  destino.getRange(numero, 1, valores.length, columnas.length).setNumberFormat('@').setValues(valores);
 }
 
 function numeroDeFila(nombre, id) {
-  const posicion = leerFilas(nombre).findIndex((fila) => fila.id === id);
+  const posicion = leerConVacias(nombre).findIndex((fila) => fila.id === id);
   if (!id || posicion < 0) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
   return posicion + 2;
 }

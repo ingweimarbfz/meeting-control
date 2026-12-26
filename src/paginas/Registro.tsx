@@ -1,22 +1,35 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, type Configuracion, type EventoPublico, type Registro as DatosRegistro } from '../api';
+import { MdCheckCircle, MdCloudOff, MdPersonAdd } from 'react-icons/md';
+import { api, ErrorApi, type Configuracion, type EventoPublico, type Registro as DatosRegistro } from '../api';
 import { hora } from '../fechas';
-import { agregarPendiente, equipoId, esTemporal } from '../local';
+import { leerIdentidad } from '../google';
+import { agregarPendiente, equipoId, esTemporal, verPendientes } from '../local';
 import { ErrorUbicacion, pedirUbicacion } from '../ubicacion';
+import { BotonGoogle } from './BotonGoogle';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Resultado {
   nombre: string;
   hora: string;
   numero?: number;
+  restantes?: number | null;
 }
 
-export function Registro({ evento, marca }: { evento: EventoPublico; marca: Configuracion }) {
+interface Props {
+  evento: EventoPublico;
+  marca: Configuracion;
+  /** Presente cuando registra la mesa: su token de Google y qué hacer si vence. */
+  mesa?: { token: string; alVencer: () => void };
+}
+
+export function Registro({ evento, marca, mesa }: Props) {
   const [datos, setDatos] = useState(PERSONA_VACIA);
   const [codigo, setCodigo] = useState('');
   const [paso, setPaso] = useState('');
   const [error, setError] = useState('');
   const [pasos, setPasos] = useState<string[]>([]);
+  // Google es solo una ayuda: si no carga, el formulario sigue igual.
+  const [sinGoogle, setSinGoogle] = useState(false);
   const [resultado, setResultado] = useState<Resultado>();
   // El mismo identificador en cada reintento evita guardar dos veces a la persona.
   const id = useRef(crypto.randomUUID());
@@ -43,15 +56,20 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
         autorizacionVersion: marca.autorizacionVersion,
       };
       try {
-        const { numero, hora } = await enviar(registro);
-        setResultado({ nombre: datos.nombre, numero, hora });
+        const { numero, hora, restantes } = await enviar(registro, mesa?.token);
+        setResultado({ nombre: datos.nombre, numero, hora, restantes });
       } catch (fallo) {
         if (!esTemporal(fallo)) throw fallo;
+        const guardados = verPendientes().filter((p) => p.registro.codigo === evento.codigo && !p.rechazo).length;
+        if (!mesa && evento.maximoPorCelular && guardados >= evento.maximoPorCelular) {
+          throw new Error(`Este celular ya llegó al máximo de registros permitidos (${evento.maximoPorCelular}). Pide ayuda al organizador.`);
+        }
         agregarPendiente({ registro, evento: evento.nombre });
         window.dispatchEvent(new Event('pendientes'));
         setResultado({ nombre: datos.nombre, hora: registro.capturadoEn });
       }
     } catch (fallo) {
+      if (mesa && fallo instanceof ErrorApi && fallo.codigo === 'sesion_invalida') return mesa.alVencer();
       setError((fallo as Error).message);
       if (fallo instanceof ErrorUbicacion) setPasos(fallo.pasos);
     } finally {
@@ -69,20 +87,36 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
     const enviado = resultado.numero !== undefined;
     return (
       <div className="confirmacion">
+        <span className={enviado ? 'sello bien' : 'sello espera'}>{enviado ? <MdCheckCircle /> : <MdCloudOff />}</span>
         <h2 ref={titulo} tabIndex={-1}>{enviado ? 'Asistencia registrada' : 'Guardado en este celular'}</h2>
-        {!enviado && <p>No hay conexión. Abre de nuevo esta página cuando tengas señal y se enviará sola.</p>}
+        {!enviado && <p>No pudimos enviarlo todavía. Deja esta página abierta y se enviará sola; si la cierras, vuelve a abrirla cuando tengas señal.</p>}
         <dl>
           <div><dt>Nombre</dt><dd>{resultado.nombre}</dd></div>
           <div><dt>Hora</dt><dd>{hora(resultado.hora)}</dd></div>
           <div><dt>Registro</dt><dd>{enviado ? `N.º ${resultado.numero}` : 'Pendiente de envío'}</dd></div>
         </dl>
-        <button className="boton" onClick={otraPersona}>Registrar a otra persona</button>
+        {resultado.restantes === 0
+          ? <p className="nota">Este celular ya hizo todos los registros permitidos.</p>
+          : <button className="boton" onClick={otraPersona}><MdPersonAdd />Registrar a otra persona</button>}
+        {Boolean(resultado.restantes) && <p className="nota">Puedes hacer {resultado.restantes === 1 ? 'un registro más' : `${resultado.restantes} registros más`} desde este celular.</p>}
       </div>
     );
   }
 
   return (
     <form onSubmit={registrar} className="campos">
+      {!mesa && !sinGoogle && (
+        <div className="con-google">
+          <p>Llena tu nombre y tu correo con Google, o escríbelos tú.</p>
+          <BotonGoogle
+            alEntrar={(token) => {
+              const { nombre, correo } = leerIdentidad(token);
+              setDatos((actual) => ({ ...actual, nombre, correo }));
+            }}
+            alFallar={() => setSinGoogle(true)}
+          />
+        </div>
+      )}
       <fieldset disabled={Boolean(paso)}>
         <CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
         {evento.pideCodigo && (
@@ -112,10 +146,10 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
 }
 
 /** Reintenta cuando muchas personas se registran a la vez. */
-async function enviar(registro: DatosRegistro) {
+async function enviar(registro: DatosRegistro, token?: string) {
   for (let intento = 1; ; intento++) {
     try {
-      return await api.registrar(registro);
+      return await api.registrar(registro, token);
     } catch (error) {
       if (!esTemporal(error) || !navigator.onLine || intento === 3) throw error;
       await new Promise((listo) => setTimeout(listo, intento * 1500 + Math.random() * 1500));

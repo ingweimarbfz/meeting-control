@@ -15,8 +15,10 @@ const jwks = JSON.stringify({ keys: [{ ...llaves.publicKey.export({ format: 'jwk
 class Hoja {
   filas: unknown[][] = [];
   constructor(public nombre: string) {}
+  getName() { return this.nombre; }
   getMaxRows() { return 1000; }
   getLastRow() { return this.filas.length; }
+  insertRowsAfter() {}
   clear() { this.filas = []; }
   deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}
@@ -58,6 +60,9 @@ export function crearServidor() {
       get: (k: string) => cache.get(k) ?? null,
       put: (k: string, v: string) => cache.set(k, v),
       remove: (k: string) => cache.delete(k),
+      getAll: (claves: string[]) => Object.fromEntries(claves.filter((k) => cache.has(k)).map((k) => [k, cache.get(k)!])),
+      putAll: (valores: Record<string, string>) => Object.entries(valores).forEach(([k, v]) => cache.set(k, v)),
+      removeAll: (claves: string[]) => claves.forEach((k) => cache.delete(k)),
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
@@ -88,6 +93,7 @@ export function crearServidor() {
     estado,
     hojas,
     instalar: servidor.instalar,
+    cache,
     recibir,
     pedir: (accion: string, datos?: unknown, token?: string) =>
       JSON.parse(recibir(JSON.stringify({ accion, datos, token }))),

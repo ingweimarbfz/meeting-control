@@ -1,27 +1,39 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { api, type Configuracion as Datos } from '../api';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MdBusiness, MdDescription, MdHowToReg, MdPalette, MdUpload } from 'react-icons/md';
+import { api, type Configuracion as DatosMarca, type ConfiguracionCompleta as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
 import type { Acceso } from './Admin';
 import { Marca } from './Marca';
 
 const PALETAS = [
-  ['Petróleo', '#0B6068', '#0B6068'],
-  ['Azul', '#1D4E9E', '#1D4E9E'],
-  ['Rojo', '#B3261E', '#B3261E'],
-  ['Verde', '#2F6B3A', '#2F6B3A'],
-  ['Amarillo', '#F2B705', '#14202B'],
-  ['Negro', '#14202B', '#F2B705'],
+  ['Índigo y fucsia', '#4F46E5', '#DB2777'],
+  ['Violeta y naranja', '#7C3AED', '#C2410C'],
+  ['Azul y violeta', '#2563EB', '#7C3AED'],
+  ['Coral y azul noche', '#E11D48', '#1F2A44'],
+  ['Verde y azul', '#15803D', '#2563EB'],
+  ['Azul noche y ámbar', '#1F2A44', '#F59E0B'],
 ] as const;
 
 interface Props {
-  marca: Datos;
   acceso: Acceso;
-  alGuardar: (marca: Datos) => void;
+  alGuardar: (marca: DatosMarca) => void;
 }
 
-export function Configuracion({ marca, acceso, alGuardar }: Props) {
-  const [datos, setDatos] = useState(marca);
+export function Configuracion({ acceso, alGuardar }: Props) {
+  const [datos, setDatos] = useState<Datos>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.verConfiguracionCompleta(acceso.token).then(setDatos, (e) => setError(acceso.fallo(e)));
+  }, []);
+
+  if (datos) return <Formulario inicial={datos} acceso={acceso} alGuardar={alGuardar} />;
+  return <main><h1>Configuración</h1><p className={error ? 'aviso error' : 'cargando'} role="status">{error || 'Cargando configuración…'}</p></main>;
+}
+
+function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) {
+  const [datos, setDatos] = useState(inicial);
+  const [varios, setVarios] = useState(inicial.maximoPorCelular !== 1);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
 
@@ -63,7 +75,7 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
         <div className="titulo">
           <div>
             <h1>Configuración</h1>
-            <p>Los cambios se aplican al formulario y al panel.</p>
+            <p>Los cambios se aplican al formulario de los asistentes, al panel y a las gráficas.</p>
           </div>
           <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
         </div>
@@ -72,7 +84,7 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
         <div className="columnas">
           <div className="secciones">
             <section>
-              <h2>Organización</h2>
+              <h2><MdBusiness />Organización</h2>
               <label>Nombre visible
                 <input required maxLength={80} value={datos.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
               </label>
@@ -82,7 +94,7 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
               <div className="fila">
                 <div className="muestra-logo">{datos.logo ? <img src={datos.logo} alt="Logo actual" /> : 'Sin logo'}</div>
                 <label className="boton-claro">
-                  Subir logo
+                  <MdUpload />Subir logo
                   <input className="oculto" type="file" accept="image/png,image/jpeg,image/webp" onChange={elegirLogo} />
                 </label>
                 {datos.logo && <button type="button" className="boton-claro" onClick={() => cambiar({ logo: '' })}>Quitar</button>}
@@ -90,8 +102,57 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
             </section>
 
             <section>
-              <h2>Colores</h2>
-              <div className="fila">
+              <h2><MdHowToReg />Quién hace el registro</h2>
+              <div className="opciones" role="radiogroup" aria-label="Quién hace el registro">
+                <label className="opcion">
+                  <input type="radio" name="modo" checked={datos.modoRegistro === 'abierto'} onChange={() => cambiar({ modoRegistro: 'abierto' })} />
+                  <span><strong>Cada persona, desde un celular</strong><small>Quien escanea el QR se registra.</small></span>
+                </label>
+                <label className="opcion">
+                  <input type="radio" name="modo" checked={datos.modoRegistro === 'mesa'} onChange={() => cambiar({ modoRegistro: 'mesa' })} />
+                  <span><strong>Una mesa de registro</strong><small>Solo el correo autorizado registra a los asistentes, uno por uno.</small></span>
+                </label>
+              </div>
+              <label>Correo de la mesa de registro
+                <input
+                  required={datos.modoRegistro === 'mesa'}
+                  maxLength={1000}
+                  placeholder="mesa@gmail.com"
+                  value={datos.correosMesa}
+                  onChange={(e) => cambiar({ correosMesa: e.target.value })}
+                />
+                <small>Debe ser una cuenta de Google. Quien entre con ella podrá registrar, pero no ver la lista ni el panel. Si son varias mesas, separa los correos con comas.</small>
+              </label>
+              <fieldset disabled={datos.modoRegistro === 'mesa'}>
+                <label className="interruptor">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={varios}
+                    onChange={(e) => { setVarios(e.target.checked); cambiar({ maximoPorCelular: e.target.checked ? 0 : 1 }); }}
+                  />
+                  <span><strong>Un celular puede registrar a varias personas</strong><small>Útil cuando algunos asistentes no tienen celular.</small></span>
+                </label>
+                {varios && (
+                  <label>Máximo de registros por celular en cada evento
+                    <input
+                      type="number"
+                      min={2}
+                      max={500}
+                      placeholder="Sin límite"
+                      value={datos.maximoPorCelular || ''}
+                      onChange={(e) => cambiar({ maximoPorCelular: e.target.valueAsNumber || 0 })}
+                    />
+                    <small>Déjalo vacío para no poner límite. El conteo es por navegador: alguien podría evitarlo borrando los datos del suyo.</small>
+                  </label>
+                )}
+              </fieldset>
+              <p className="nota">Al crear un evento puedes elegir otra forma de registro solo para esa reunión.</p>
+            </section>
+
+            <section>
+              <h2><MdPalette />Colores</h2>
+              <div className="paletas">
                 {PALETAS.map(([nombre, principal, botones]) => (
                   <button
                     key={nombre}
@@ -100,7 +161,7 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
                     aria-pressed={datos.colorPrincipal === principal && datos.colorBotones === botones}
                     onClick={() => cambiar({ colorPrincipal: principal, colorBotones: botones })}
                   >
-                    <span style={{ background: principal }} />{nombre}
+                    <span><i style={{ background: principal }} /><i style={{ background: botones }} /></span>{nombre}
                   </button>
                 ))}
               </div>
@@ -115,7 +176,7 @@ export function Configuracion({ marca, acceso, alGuardar }: Props) {
             </section>
 
             <section>
-              <h2>Autorización</h2>
+              <h2><MdDescription />Autorización</h2>
               <label>Texto de autorización de datos
                 <textarea required rows={6} maxLength={4000} value={datos.textoAutorizacion} onChange={(e) => cambiar({ textoAutorizacion: e.target.value })} />
               </label>

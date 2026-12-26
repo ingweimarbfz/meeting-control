@@ -22,7 +22,14 @@ function verEventoPublico(codigo) {
     termina: evento.termina,
     estado: estadoEvento(evento, Date.now()),
     pideCodigo: Boolean(evento.codigo_dictado),
+    modo: modoDeRegistro(evento),
+    maximoPorCelular: configuracionVigente().maximoPorCelular,
   };
+}
+
+/** Cada evento puede apartarse de la regla general de Configuración. */
+function modoDeRegistro(evento) {
+  return evento.modo_registro || configuracionVigente().modoRegistro;
 }
 
 function estadoEvento(evento, momento) {
@@ -54,6 +61,8 @@ function eventoParaPanel(evento, asistentes) {
     longitud: Number(evento.longitud),
     radioM: Number(evento.radio_m),
     codigoDictado: String(evento.codigo_dictado || ''),
+    responsable: evento.responsable || '',
+    modoRegistro: evento.modo_registro || '',
     estado: estadoEvento(evento, Date.now()),
     asistentes,
   };
@@ -112,8 +121,14 @@ function validarEvento(datos) {
     longitud: datos.longitud,
     radio_m: datos.radioM,
     codigo_dictado: textoCorto(datos.codigoDictado, 10),
+    responsable: textoCorto(datos.responsable, 100),
+    modo_registro: ['abierto', 'mesa'].includes(datos.modoRegistro) ? datos.modoRegistro : '',
   };
   if (!evento.nombre) throw invalido('Escribe el nombre del evento.');
+  if (!evento.responsable) throw invalido('Escribe el responsable del evento.');
+  if (evento.modo_registro === 'mesa' && !correosDeMesa(configuracionVigente()).length) {
+    throw invalido('Antes de usar la mesa de registro, agrega el correo autorizado en Configuración.');
+  }
   if (!evento.lugar) throw invalido('Escribe el lugar del evento.');
   if (!(Date.parse(evento.inicia) < Date.parse(evento.termina))) {
     throw invalido('La hora de cierre debe ser posterior a la de inicio.');

@@ -18,6 +18,15 @@ function exigirAdministrador(token) {
   return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre };
 }
 
+/** Quien atiende la mesa solo puede registrar: no ve la lista ni el panel. */
+function exigirMesa(token) {
+  const identidad = verificarToken(token);
+  if (!correosDeMesa(configuracionVigente()).includes(identidad.correo)) {
+    throw errorApi('sin_permiso', 'Este correo no está autorizado para registrar en la mesa. Pide al administrador que lo agregue en Configuración.');
+  }
+  return identidad;
+}
+
 function verificarToken(token) {
   const vencida = () => errorApi('sesion_invalida', 'Inicia sesión de nuevo.');
   const partes = typeof token === 'string' ? token.split('.') : [];

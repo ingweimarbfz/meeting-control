@@ -5,8 +5,9 @@ const ESPERA_SIN_CONEXION_MS = 48 * HORA_MS;
 // El GPS de un celular se equivoca más bajo techo; se tolera hasta este margen.
 const MARGEN_GPS_M = 100;
 
-function registrarAsistencia(datos) {
+function registrarAsistencia(datos, token) {
   const evento = buscarEventoPorCodigo(datos.codigo);
+  const mesa = modoDeRegistro(evento) === 'mesa' ? exigirMesa(token) : null;
   const persona = validarPersona(datos);
   const id = textoCorto(datos.id, 36);
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw errorApi('datos_invalidos', 'Recarga la página e intenta de nuevo.');
@@ -20,6 +21,11 @@ function registrarAsistencia(datos) {
     throw errorApi('codigo_incorrecto', 'El código de la reunión no es correcto. Pídelo al organizador.');
   }
 
+  // En la mesa un mismo equipo registra a todos.
+  const maximo = mesa ? 0 : configuracionVigente().maximoPorCelular;
+  const equipo = textoCorto(datos.equipoId, 36);
+  if (maximo && !equipo) throw errorApi('datos_invalidos', 'Recarga la página e intenta de nuevo.');
+
   return guardarAsistente(
     evento,
     Object.assign(persona, {
@@ -31,8 +37,10 @@ function registrarAsistencia(datos) {
       ubicacion_estado: 'en_sitio',
       hora_dispositivo: Number.isNaN(capturado) ? '' : new Date(capturado).toISOString(),
       sin_conexion: sinConexion ? 'si' : 'no',
-      equipo_id: textoCorto(datos.equipoId, 36),
-    })
+      equipo_id: equipo,
+      registrado_por: mesa ? mesa.correo : '',
+    }),
+    maximo
   );
 }
 
@@ -50,22 +58,92 @@ function agregarAsistente(datos, admin) {
   );
 }
 
-function guardarAsistente(evento, asistente) {
-  return conBloqueo(() => {
-    const registrados = leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id);
-    // El celular reintenta si no recibió respuesta: el mismo envío no se guarda dos veces.
-    const repetido = registrados.findIndex((fila) => fila.id === asistente.id);
-    if (repetido >= 0) return { numero: repetido + 1, hora: registrados[repetido].hora_servidor };
-    if (registrados.some((fila) => String(fila.documento) === asistente.documento)) {
-      throw errorApi('ya_registrado', 'Este número de documento ya está registrado en el evento.');
+// Puestos de la cola en la caché. Apps Script atiende como máximo 30 solicitudes a la vez.
+const PUESTOS = Array.from({ length: 200 }, (_valor, i) => 'cola_' + i);
+const SEGUNDOS_EN_COLA = 60;
+
+/**
+ * Guarda por lotes para que muchas personas se registren a la vez. Cada solicitud
+ * deja su registro en la cola; la que obtiene el turno escribe todo lo que haya y
+ * las demás recogen su respuesta. Escribir sin turnos pierde filas.
+ *
+ * La cola solo ahorra tiempo: si un puesto se pierde o se pisa, su solicitud no
+ * encuentra respuesta y guarda el registro ella misma al obtener el turno.
+ * `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite.
+ */
+function guardarAsistente(evento, asistente, maximo) {
+  const cache = CacheService.getScriptCache();
+  const propia = { turno: Utilities.getUuid(), maximo: maximo || 0, asistente: Object.assign(asistente, { evento_id: evento.id }) };
+  const encolar = () =>
+    cache.put(PUESTOS[Math.floor(Math.random() * PUESTOS.length)], JSON.stringify(propia), SEGUNDOS_EN_COLA);
+  encolar();
+
+  const bloqueo = LockService.getScriptLock();
+  const limite = Date.now() + 20000;
+  let revisar = Date.now() + 2500;
+  while (Date.now() < limite) {
+    const guardada = cache.get('respuesta_' + propia.turno);
+    if (guardada) return abrirRespuesta(JSON.parse(guardada));
+    // Si tarda, su puesto pudo pisarse. Repetirlo no duplica: el id del registro es el mismo.
+    if (Date.now() > revisar) {
+      encolar();
+      revisar = Date.now() + 2500;
     }
-    const hora = new Date().toISOString();
-    agregarFila(
-      'Asistentes',
-      Object.assign(asistente, { evento_id: evento.id, hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora })
-    );
-    return { numero: registrados.length + 1, hora };
+    if (!bloqueo.tryLock(500)) continue;
+    try {
+      // Pudo guardarla otra solicitud mientras esta esperaba.
+      const reciente = cache.get('respuesta_' + propia.turno);
+      return abrirRespuesta(reciente ? JSON.parse(reciente) : guardarLote(propia, cache));
+    } finally {
+      bloqueo.releaseLock();
+    }
+  }
+  throw errorApi('ocupado', 'Hay muchas solicitudes en este momento. Intenta de nuevo.');
+}
+
+function abrirRespuesta(respuesta) {
+  if (respuesta.error) throw errorApi(respuesta.error.codigo, respuesta.error.mensaje);
+  return respuesta.recibo;
+}
+
+/** Necesita el turno. Devuelve la respuesta de la solicitud propia y deja en la caché las demás. */
+function guardarLote(propia, cache) {
+  const cola = cache.getAll(PUESTOS);
+  // Se vacían de una vez, para no borrar a quien ocupe un puesto mientras se escribe.
+  cache.removeAll(Object.keys(cola));
+  const ajenas = Object.values(cola).map((texto) => JSON.parse(texto)).filter((otra) => otra.turno !== propia.turno);
+  const filas = leerFilas('Asistentes');
+  const guardadas = filas.length;
+  const respuestas = {};
+  [propia].concat(ajenas).forEach((solicitud) => {
+    respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolver(solicitud, filas));
   });
+  agregarFilas('Asistentes', filas.slice(guardadas));
+  // Nadie recibe una confirmación antes de que su registro esté en la hoja.
+  SpreadsheetApp.flush();
+  cache.putAll(respuestas, SEGUNDOS_EN_COLA);
+  return JSON.parse(respuestas['respuesta_' + propia.turno]);
+}
+
+/** Comprueba el registro contra las filas del evento y, si es nuevo, lo agrega a `filas`. */
+function resolver({ asistente, maximo }, filas) {
+  const delEvento = filas.filter((fila) => fila.evento_id === asistente.evento_id);
+  const hechos = delEvento.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
+  const recibo = (numero, hora, total) => ({ recibo: { numero, hora, restantes: maximo ? Math.max(0, maximo - total) : null } });
+  const rechazo = (codigo, mensaje) => ({ error: { codigo, mensaje } });
+
+  // El celular reintenta si no recibió respuesta: el mismo envío no se guarda dos veces.
+  const repetido = delEvento.findIndex((fila) => fila.id === asistente.id);
+  if (repetido >= 0) return recibo(repetido + 1, delEvento[repetido].hora_servidor, hechos);
+  if (delEvento.some((fila) => String(fila.documento) === asistente.documento)) {
+    return rechazo('ya_registrado', 'Este número de documento ya está registrado en el evento.');
+  }
+  if (maximo && hechos >= maximo) {
+    return rechazo('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
+  }
+  const hora = new Date().toISOString();
+  filas.push(Object.assign(asistente, { hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora }));
+  return recibo(delEvento.length + 1, hora, hechos + 1);
 }
 
 function exigirHorario(evento, ahora, momento) {

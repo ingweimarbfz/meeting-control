@@ -13,12 +13,30 @@ const valida = {
   colorPrincipal: '#1D4E9E',
   colorBotones: '#14202B',
   textoAutorizacion: 'Autorizo el registro.',
+  modoRegistro: 'abierto',
+  maximoPorCelular: 0,
 };
 
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
     expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Configuracion', 'Administradores']);
     expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si']);
+  });
+  it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
+    const evento = crearEvento();
+    const eventos = servidor.hojas.get('Eventos')!;
+    eventos.filas = eventos.filas.map((fila) => fila.slice(0, 14));
+    servidor.pedir('configuracion.guardar', { ...valida, colorPrincipal: '#0B6068' }, crearToken());
+    servidor.instalar();
+    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro']);
+    const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
+    expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '' });
+    expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
+  });
+  it('se detiene si alguien movió las columnas', () => {
+    crearEvento();
+    servidor.hojas.get('Eventos')!.filas[0].reverse();
+    expect(() => servidor.instalar()).toThrow('Eventos');
   });
   it('se puede repetir sin duplicar ni borrar nada', () => {
     servidor.instalar();
@@ -87,6 +105,9 @@ describe('configuración', () => {
   it.each([
     ['nombre vacío', { nombre: ' ' }],
     ['correo inválido', { correoDatos: 'x' }],
+    ['máximo inválido', { maximoPorCelular: -1 }],
+    ['mesa sin correo', { modoRegistro: 'mesa' }],
+    ['correo de mesa inválido', { correosMesa: 'mesa@gmail.com, otro' }],
     ['color inválido', { colorPrincipal: 'red' }],
     ['logo que no es imagen', { logo: 'data:text/html;base64,AAAA' }],
     ['logo muy pesado', { logo: `data:image/png;base64,${'A'.repeat(45000)}` }],
@@ -100,7 +121,7 @@ const PUNTO = { latitud: 4.6, longitud: -74.1 };
 const nuevoEvento = (cambios = {}) => ({
   nombre: 'Encuentro', tipo: 'Reunión general', lugar: 'Salón', direccion: 'Calle 5',
   inicia: new Date(Date.now() - HORA).toISOString(), termina: new Date(Date.now() + HORA).toISOString(),
-  ...PUNTO, radioM: 200, codigoDictado: '', ...cambios,
+  ...PUNTO, radioM: 200, codigoDictado: '', responsable: 'Marta Ríos', ...cambios,
 });
 const crearEvento = (cambios = {}) => servidor.pedir('eventos.guardar', nuevoEvento(cambios), crearToken()).datos;
 const persona = (codigo: string, cambios = {}) => ({
@@ -112,7 +133,7 @@ const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.r
 const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
 
 describe('permisos', () => {
-  it.each(['panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar'])(
+  it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -127,7 +148,7 @@ describe('eventos', () => {
     const { datos } = servidor.pedir('evento.ver', { codigo: ` ${evento.codigo.toLowerCase()} ` });
     expect(datos).toEqual({
       codigo: evento.codigo, nombre: 'Encuentro', lugar: 'Salón', direccion: 'Calle 5',
-      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true,
+      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, modo: 'abierto', maximoPorCelular: 0,
     });
   });
   it.each(['', 'NOEXISTE', undefined])('avisa cuando el código es %s', (codigo) => {
@@ -143,6 +164,8 @@ describe('eventos', () => {
   });
   it.each([
     ['sin nombre', { nombre: '' }],
+    ['sin responsable', { responsable: ' ' }],
+    ['de mesa sin correo autorizado', { modoRegistro: 'mesa' }],
     ['con cierre antes del inicio', { termina: new Date(Date.now() - 2 * HORA).toISOString() }],
     ['sin punto', { latitud: null }],
     ['con radio enorme', { radioM: 50000 }],
@@ -176,6 +199,47 @@ describe('registro de asistencia', () => {
     const envio = persona(evento.codigo);
     const primera = servidor.pedir('asistencia.registrar', envio);
     expect(servidor.pedir('asistencia.registrar', envio)).toEqual(primera);
+    expect(listar(evento.id)).toHaveLength(1);
+  });
+  it('las filas vacías en medio de la hoja no cuentan ni desplazan los registros', () => {
+    const evento = crearEvento();
+    registrar(evento.codigo, { documento: '1111' });
+    const hoja = servidor.hojas.get('Asistentes')!;
+    hoja.filas.push(Array(21).fill(''), Array(21).fill(''));
+    expect(registrar(evento.codigo, { documento: '2222' }).datos.numero).toBe(2);
+    const lista = listar(evento.id);
+    expect(lista.map((a: { documento: string }) => a.documento)).toEqual(['1111', '2222']);
+    servidor.pedir('asistentes.eliminar', { id: lista[1].id }, crearToken());
+    expect(hoja.filas.map((fila) => fila[3])).toEqual(['documento', '1111', '', '']);
+  });
+  it('guarda en un solo lote lo que otras solicitudes dejaron en la cola', () => {
+    const evento = crearEvento();
+    // Aparta en la cola lo que cada solicitud envía, como si todas llegaran antes de que alguna escribiera.
+    const encolar = (cambios: object) => {
+      const guardar = servidor.cache.set.bind(servidor.cache);
+      let puesto: [string, string] | undefined;
+      servidor.cache.set = (clave, valor) => { if (clave.startsWith('cola_')) puesto = [clave, valor]; return guardar(clave, valor); };
+      const respuesta = registrar(evento.codigo, cambios);
+      servidor.cache.set = guardar;
+      return { puesto: puesto!, respuesta };
+    };
+    const cola = [{ documento: '1111' }, { documento: '1111', nombre: 'Repetida' }, { documento: '2222' }].map((cambios) => encolar(cambios).puesto[1]);
+    const hoja = servidor.hojas.get('Asistentes')!;
+    hoja.filas.splice(1);
+    servidor.cache.clear();
+    cola.forEach((valor, i) => servidor.cache.set(`cola_${i}`, valor));
+
+    expect(registrar(evento.codigo, { documento: '3333' }).datos.numero).toBe(1);
+    expect(listar(evento.id).map((a: { documento: string }) => a.documento)).toEqual(['3333', '1111', '2222']);
+    const respuestas = cola.map((valor) => JSON.parse(servidor.cache.get(`respuesta_${JSON.parse(valor).turno}`)!));
+    expect(respuestas.map((r) => r.recibo?.numero ?? r.error.codigo)).toEqual([2, 'ya_registrado', 3]);
+    expect([...servidor.cache.keys()].filter((clave) => clave.startsWith('cola_'))).toEqual([]);
+  });
+  it('guarda el registro aunque la cola lo pierda', () => {
+    const evento = crearEvento();
+    const guardar = servidor.cache.set.bind(servidor.cache);
+    servidor.cache.set = (clave, valor) => (clave.startsWith('cola_') ? servidor.cache : guardar(clave, valor));
+    expect(registrar(evento.codigo).datos.numero).toBe(1);
     expect(listar(evento.id)).toHaveLength(1);
   });
   it.each([
@@ -221,6 +285,51 @@ describe('registro de asistencia', () => {
   });
 });
 
+describe('reglas de registro', () => {
+  const configurar = (cambios: object) => servidor.pedir('configuracion.guardar', { ...valida, ...cambios }, crearToken());
+  const MESA = 'mesa@gmail.com';
+  const enMesa = (codigo: string, email?: string, cambios = {}) =>
+    servidor.pedir('asistencia.registrar', persona(codigo, cambios), email && crearToken({ email }));
+
+  it('limita los registros de cada celular en cada evento', () => {
+    configurar({ maximoPorCelular: 2 });
+    const evento = crearEvento();
+    expect(registrar(evento.codigo, { documento: '1111' }).datos.restantes).toBe(1);
+    const segundo = persona(evento.codigo, { documento: '2222' });
+    expect(servidor.pedir('asistencia.registrar', segundo).datos.restantes).toBe(0);
+    // Reintentar un envío ya guardado no choca con el límite.
+    expect(servidor.pedir('asistencia.registrar', segundo).ok).toBe(true);
+    expect(codigoDe(registrar(evento.codigo, { documento: '3333' }))).toBe('limite_equipo');
+    expect(registrar(evento.codigo, { documento: '3333', equipoId: 'equipo-2' }).ok).toBe(true);
+    expect(codigoDe(registrar(evento.codigo, { documento: '4444', equipoId: '' }))).toBe('datos_invalidos');
+    expect(registrar(crearEvento().codigo, { documento: '1111' }).ok).toBe(true);
+  });
+  it('en la mesa solo registra el correo autorizado, sin límite por equipo', () => {
+    configurar({ modoRegistro: 'mesa', correosMesa: ` ${MESA.toUpperCase()}; otra@gmail.com`, maximoPorCelular: 1 });
+    const evento = crearEvento();
+    expect(servidor.pedir('evento.ver', { codigo: evento.codigo }).datos.modo).toBe('mesa');
+    expect(codigoDe(enMesa(evento.codigo))).toBe('sesion_invalida');
+    expect(codigoDe(enMesa(evento.codigo, 'ajeno@gmail.com'))).toBe('sin_permiso');
+    for (const documento of ['1111', '2222', '3333']) expect(enMesa(evento.codigo, MESA, { documento }).ok).toBe(true);
+    expect(listar(evento.id)[0].registradoPor).toBe(MESA);
+    expect(servidor.pedir('panel.ver', {}, crearToken()).datos.enMesa).toBe(3);
+  });
+  it('un evento puede apartarse de la regla general', () => {
+    configurar({ correosMesa: MESA });
+    expect(codigoDe(registrar(crearEvento({ modoRegistro: 'mesa' }).codigo))).toBe('sesion_invalida');
+    configurar({ modoRegistro: 'mesa', correosMesa: MESA });
+    expect(registrar(crearEvento({ modoRegistro: 'abierto' }).codigo).ok).toBe(true);
+  });
+  it('el correo de la mesa no da acceso al panel ni aparece en la configuración pública', () => {
+    configurar({ correosMesa: MESA });
+    const token = crearToken({ email: MESA });
+    expect(servidor.pedir('mesa.ver', {}, token).datos.correo).toBe(MESA);
+    expect(codigoDe(servidor.pedir('panel.ver', {}, token))).toBe('sin_permiso');
+    expect(servidor.recibir('{"accion":"configuracion.ver"}')).not.toContain(MESA);
+    expect(servidor.pedir('configuracion.completa', {}, crearToken()).datos.correosMesa).toBe(MESA);
+  });
+});
+
 describe('administración de asistentes', () => {
   it('registra a mano sin GPS, con la autorización de la persona, y deja constancia', () => {
     const evento = crearEvento();
@@ -255,6 +364,22 @@ describe('dashboard', () => {
     const reciente = servidor.pedir('panel.ver', { desde: new Date(Date.now() - 0.75 * HORA).toISOString() }, crearToken()).datos;
     // Ana ya había venido a A, que queda fuera del periodo.
     expect(reciente).toMatchObject({ asistencias: 2, personas: 2, recurrentes: 1 });
+    expect(reciente.eventos[0]).toMatchObject({ asistentes: 2, nuevos: 1 });
+    expect(reciente.anterior).toEqual({ eventos: 1, asistencias: 1, personas: 1 });
+    expect(panel.anterior).toBeNull();
+  });
+  it('resume las llegadas en hora de Colombia, los datos de contacto y lo que viene', () => {
+    const evento = crearEvento();
+    crearEvento({ nombre: 'Futuro', inicia: new Date(Date.now() + HORA).toISOString(), termina: new Date(Date.now() + 2 * HORA).toISOString() });
+    registrar(evento.codigo, { celular: '3001234567' });
+    const panel = servidor.pedir('panel.ver', {}, crearToken()).datos;
+    const enColombia = (opciones: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', ...opciones }).format(new Date());
+    const hora = Number(enColombia({ hour: 'numeric', hourCycle: 'h23' }));
+    const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(enColombia({ weekday: 'short' }));
+    expect(panel).toMatchObject({ horas: { [hora]: 1 }, dias: { [dia]: 1 }, conCelular: 1, conCorreo: 0 });
+    expect(panel.proximos.map((e: { nombre: string }) => e.nombre)).toEqual(['Futuro']);
+    expect(panel.eventos[0]).toMatchObject({ responsable: 'Marta Ríos', tipo: 'Reunión general', nuevos: 1 });
   });
 });
 
