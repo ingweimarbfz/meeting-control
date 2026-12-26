@@ -220,7 +220,11 @@ describe('registro de asistencia', () => {
 
     // El mismo envío llega dos veces a la vez: los dos reciben el mismo número.
     cruzar({});
-    expect(registrar(evento.codigo, { documento: '2222' }).datos.numero).toBe(2);
+    const doble = persona(evento.codigo, { documento: '2222' });
+    expect(servidor.pedir('asistencia.registrar', doble).datos.numero).toBe(2);
+    expect(listar(evento.id)).toHaveLength(2);
+    // La otra solicitud también ve la repetición, pero cuando va a borrar ya queda una sola.
+    servidor.retirarFila(doble.id, 1);
     expect(listar(evento.id)).toHaveLength(2);
 
     servidor.pedir('configuracion.guardar', { ...valida, maximoPorCelular: 1 }, crearToken());

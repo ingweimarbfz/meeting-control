@@ -81,10 +81,10 @@ function guardarAsistente(evento, asistente, maximo) {
   const previas = filas.slice(0, posicion);
   try {
     const repetido = reciboSiExiste(previas, asistente, maximo);
-    if (repetido) retirarFila(asistente.id);
+    if (repetido) retirarFila(asistente.id, 1);
     return repetido || recibo(posicion + 1, hora, previas, asistente, maximo, 1);
   } catch (error) {
-    retirarFila(asistente.id);
+    retirarFila(asistente.id, 0);
     throw error;
   }
 }
@@ -112,11 +112,14 @@ function contarDelEquipo(filas, asistente) {
   return filas.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
 }
 
-/** Quita la última fila con ese id: un envío repetido puede tener otra anterior, que se conserva. */
-function retirarFila(id) {
+/**
+ * Quita la última fila con ese id. Un envío que llega dos veces a la vez conserva una:
+ * las dos solicitudes ven la repetición, pero solo la primera en llegar aquí borra.
+ */
+function retirarFila(id, conservar) {
   conBloqueo(() => {
-    const posicion = leerFilas('Asistentes').map((fila) => fila.id).lastIndexOf(id);
-    if (posicion >= 0) hoja('Asistentes').deleteRow(posicion + 2);
+    const ids = leerFilas('Asistentes').map((fila) => fila.id);
+    if (ids.filter((otro) => otro === id).length > conservar) hoja('Asistentes').deleteRow(ids.lastIndexOf(id) + 2);
   });
 }
 

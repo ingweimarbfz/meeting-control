@@ -83,6 +83,7 @@ export function crearServidor() {
   }
   const servidor = contexto as unknown as {
     instalar(): void;
+    retirarFila(id: string, conservar: number): void;
     doPost(e: { postData: { contents: string } }): { texto: string };
   };
   servidor.instalar();
@@ -91,6 +92,7 @@ export function crearServidor() {
     estado,
     hojas,
     instalar: servidor.instalar,
+    retirarFila: servidor.retirarFila,
     recibir,
     pedir: (accion: string, datos?: unknown, token?: string) =>
       JSON.parse(recibir(JSON.stringify({ accion, datos, token }))),
