@@ -24,7 +24,7 @@ export const deCampo = (valor: string) => (valor ? `${valor}:00-05:00` : '');
 
 export function estadoAhora(evento: { inicia: string; termina: string }): EstadoEvento {
   if (Date.now() < Date.parse(evento.inicia)) return 'programado';
-  return Date.now() <= Date.parse(evento.termina) ? 'abierto' : 'cerrado';
+  return Date.now() < Date.parse(evento.termina) ? 'abierto' : 'cerrado';
 }
 
 export interface Grupo {

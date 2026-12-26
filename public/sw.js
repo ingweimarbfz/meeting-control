@@ -1,13 +1,25 @@
 // Guarda la página para abrirla sin internet. Nunca guarda respuestas del servidor de datos.
 const CACHE = 'asistencia-v1';
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  e.waitUntil(guardarPagina());
+});
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   e.respondWith(responder(request));
 });
+
+/** La primera visita carga antes de que exista este archivo, así que aquí se guarda lo que ya se descargó. */
+async function guardarPagina() {
+  const cache = await caches.open(CACHE);
+  const pagina = await fetch('./');
+  const html = await pagina.clone().text();
+  await cache.put('./', pagina);
+  await cache.addAll(html.match(/\.\/assets\/[^"]+/g) ?? []);
+}
 
 async function responder(request) {
   const cache = await caches.open(CACHE);

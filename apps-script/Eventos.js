@@ -27,7 +27,7 @@ function verEventoPublico(codigo) {
 
 function estadoEvento(evento, momento) {
   if (momento < Date.parse(evento.inicia)) return 'programado';
-  return momento <= Date.parse(evento.termina) ? 'abierto' : 'cerrado';
+  return momento < Date.parse(evento.termina) ? 'abierto' : 'cerrado';
 }
 
 function listarEventos() {
