@@ -79,8 +79,6 @@ p { line-height: 1.45; }
 .fila > label:not(.boton-claro) { flex: 1 1 160px; }
 .secciones label.boton-claro { display: inline-flex; position: relative; }
 .secciones .oculto { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.secciones label.casilla { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; font-weight: 400; }
-.casilla input { width: 24px; height: 24px; margin: 0; accent-color: var(--principal); }
 .muestra-logo {
   width: 150px; height: 84px; padding: 8px; border-radius: 8px; background: var(--fondo);
   display: grid; place-items: center; font-size: 14px;

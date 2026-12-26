@@ -11,8 +11,6 @@ const valida = {
   logo: '',
   colorPrincipal: '#1D4E9E',
   colorBotones: '#14202B',
-  pedirFoto: false,
-  pedirUbicacion: true,
   textoAutorizacion: 'Autorizo el registro.',
 };
 
@@ -24,7 +22,6 @@ describe('instalar', () => {
   it('se puede repetir sin duplicar ni borrar nada', () => {
     servidor.instalar();
     expect(servidor.hojas.get('Administradores')!.filas).toHaveLength(2);
-    expect(servidor.estado.carpetas).toBe(1);
   });
 });
 
@@ -101,7 +98,7 @@ describe('evento público', () => {
   it('muestra el evento por su código, sin datos internos', () => {
     servidor.hojas.get('Eventos')!.filas.push([
       'id1', 'AB12CD', 'Encuentro', 'Reunión general', 'Salón', 'Calle 5', '2026-12-26T16:00:00-05:00',
-      '2026-12-26T18:00:00-05:00', 4.6, -74.1, 200, 'abierto', DUENO, '2026-12-20',
+      '2026-12-26T18:00:00-05:00', 4.6, -74.1, 200, '', 'abierto', DUENO, '2026-12-20',
     ]);
     const { datos } = servidor.pedir('evento.ver', { codigo: ' ab12cd ' });
     expect(datos).toMatchObject({ codigo: 'AB12CD', abierto: true, latitud: 4.6, radioM: 200 });

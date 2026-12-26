@@ -1,6 +1,6 @@
 /**
  * Ejecuta esta función una vez desde el editor de Apps Script. Crea la hoja de
- * cálculo y la carpeta privada de fotos en tu Drive, y te deja como administrador.
+ * cálculo en tu Drive y te deja como administrador.
  * Repetirla no borra nada: solo crea lo que falte.
  */
 function instalar() {
@@ -23,12 +23,6 @@ function instalar() {
     nueva.getRange(1, 1, 1, columnas.length).setValues([columnas]).setFontWeight('bold');
     nueva.setFrozenRows(1);
   });
-
-  if (!propiedades.getProperty('CARPETA_FOTOS_ID')) {
-    // Una carpeta nueva en Drive solo la ve su dueño; no la compartas con enlace.
-    const carpeta = DriveApp.createFolder('Asistencia a eventos - Fotos');
-    propiedades.setProperty('CARPETA_FOTOS_ID', carpeta.getId());
-  }
 
   if (leerFilas('Administradores').length === 0) {
     hoja('Administradores').appendRow([Session.getEffectiveUser().getEmail(), '', 'si']);

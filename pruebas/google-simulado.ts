@@ -39,7 +39,7 @@ export function crearServidor() {
   const propiedades = new Map<string, string>([['GOOGLE_CLIENT_ID', CLIENTE]]);
   const cache = new Map<string, string>();
   const hojas = new Map<string, Hoja>();
-  const estado = { consultasDeLlaves: 0, carpetas: 0 };
+  const estado = { consultasDeLlaves: 0 };
   const libro = {
     getId: () => 'libro',
     getUrl: () => 'https://docs.google.com/spreadsheets/d/libro',
@@ -59,7 +59,6 @@ export function crearServidor() {
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
-    DriveApp: { createFolder: () => ({ getId: () => `carpeta${++estado.carpetas}` }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => DUENO }) },
     UrlFetchApp: { fetch: () => { estado.consultasDeLlaves++; return { getContentText: () => jwks }; } },
     Utilities: {

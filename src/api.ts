@@ -4,8 +4,6 @@ export interface Configuracion {
   logo: string;
   colorPrincipal: string;
   colorBotones: string;
-  pedirFoto: boolean;
-  pedirUbicacion: boolean;
   textoAutorizacion: string;
   autorizacionVersion: number;
 }

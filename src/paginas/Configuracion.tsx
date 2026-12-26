@@ -116,13 +116,7 @@ export function Configuracion({ marca, token, alGuardar, alVencerSesion }: Props
             </section>
 
             <section>
-              <h2>Formulario</h2>
-              <label className="casilla">
-                <input type="checkbox" checked={datos.pedirFoto} onChange={(e) => cambiar({ pedirFoto: e.target.checked })} />Pedir foto
-              </label>
-              <label className="casilla">
-                <input type="checkbox" checked={datos.pedirUbicacion} onChange={(e) => cambiar({ pedirUbicacion: e.target.checked })} />Pedir ubicación
-              </label>
+              <h2>Autorización</h2>
               <label>Texto de autorización de datos
                 <textarea required rows={6} maxLength={4000} value={datos.textoAutorizacion} onChange={(e) => cambiar({ textoAutorizacion: e.target.value })} />
               </label>
@@ -138,9 +132,8 @@ export function Configuracion({ marca, token, alGuardar, alVencerSesion }: Props
                 <span>Fecha, hora y lugar</span>
               </div>
               <div className="cuerpo-evento">
-                {['Nombre y apellidos', 'Celular', 'Correo', 'Dirección'].map((campo) => <div key={campo}>{campo}<i /></div>)}
-                {datos.pedirFoto && <div>Foto en el momento</div>}
-                {datos.pedirUbicacion && <div>Ubicación y hora</div>}
+                {['Nombre y apellidos', 'Número de documento', 'Celular', 'Correo'].map((campo) => <div key={campo}>{campo}<i /></div>)}
+                <div>Ubicación y hora</div>
                 <div className="boton">Continuar</div>
               </div>
             </div>

@@ -2,12 +2,12 @@
 const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
-    'latitud', 'longitud', 'radio_m', 'estado', 'creado_por', 'creado_en',
+    'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'estado', 'creado_por', 'creado_en',
   ],
   Asistentes: [
-    'id', 'evento_id', 'nombre', 'celular', 'correo', 'direccion', 'foto_id',
+    'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
     'latitud', 'longitud', 'precision_m', 'distancia_m', 'ubicacion_estado',
-    'hora_dispositivo', 'hora_servidor', 'sin_conexion', 'mayor_de_edad',
+    'hora_dispositivo', 'hora_servidor', 'sin_conexion', 'equipo_id', 'registrado_por', 'mayor_de_edad',
     'autorizacion_version', 'autorizado_en',
   ],
   Configuracion: ['clave', 'valor'],
