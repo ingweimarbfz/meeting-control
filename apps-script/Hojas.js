@@ -1,8 +1,12 @@
-/** Estructura de la hoja de cálculo. El orden de las columnas es el de la hoja. */
+/**
+ * Estructura de la hoja de cálculo. El orden de las columnas es el de la hoja:
+ * una columna nueva va siempre al final, y `instalar` la agrega a las hojas ya creadas.
+ */
 const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
     'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'creado_por', 'creado_en',
+    'responsable', 'modo_registro',
   ],
   Asistentes: [
     'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
@@ -20,8 +24,12 @@ function propiedad(nombre) {
   return valor;
 }
 
+let libro;
+
 function hoja(nombre) {
-  return SpreadsheetApp.openById(propiedad('HOJA_ID')).getSheetByName(nombre);
+  // Abrir el libro tarda; se hace una sola vez por solicitud.
+  libro = libro || SpreadsheetApp.openById(propiedad('HOJA_ID'));
+  return libro.getSheetByName(nombre);
 }
 
 /** Devuelve las filas como objetos { columna: valor }. */
@@ -44,10 +52,9 @@ function celdaSegura(valor) {
 
 /** Agrega un objeto como fila. Todo se guarda como texto para conservar ceros y signos. */
 function agregarFila(nombre, datos) {
-  const destino = hoja(nombre);
-  const numero = destino.getLastRow() + 1;
-  if (numero > destino.getMaxRows()) destino.insertRowsAfter(destino.getMaxRows(), 500);
-  escribirFila(destino, numero, HOJAS[nombre], datos);
+  // El apóstrofo inicial le indica a la hoja que es texto; no queda guardado en la celda.
+  // Con appendRow cada registro tarda cerca de la mitad que dando formato y escribiendo aparte.
+  hoja(nombre).appendRow(valoresDeFila(HOJAS[nombre], datos).map((valor) => valor && "'" + valor));
 }
 
 function reemplazarFila(nombre, id, datos) {
@@ -59,8 +66,11 @@ function eliminarFila(nombre, id) {
 }
 
 function escribirFila(destino, numero, columnas, datos) {
-  const valores = columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])));
-  destino.getRange(numero, 1, 1, columnas.length).setNumberFormat('@').setValues([valores]);
+  destino.getRange(numero, 1, 1, columnas.length).setNumberFormat('@').setValues([valoresDeFila(columnas, datos)]);
+}
+
+function valoresDeFila(columnas, datos) {
+  return columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])));
 }
 
 function numeroDeFila(nombre, id) {

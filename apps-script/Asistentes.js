@@ -5,8 +5,9 @@ const ESPERA_SIN_CONEXION_MS = 48 * HORA_MS;
 // El GPS de un celular se equivoca más bajo techo; se tolera hasta este margen.
 const MARGEN_GPS_M = 100;
 
-function registrarAsistencia(datos) {
+function registrarAsistencia(datos, token) {
   const evento = buscarEventoPorCodigo(datos.codigo);
+  const mesa = modoDeRegistro(evento) === 'mesa' ? exigirMesa(token) : null;
   const persona = validarPersona(datos);
   const id = textoCorto(datos.id, 36);
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw errorApi('datos_invalidos', 'Recarga la página e intenta de nuevo.');
@@ -20,6 +21,11 @@ function registrarAsistencia(datos) {
     throw errorApi('codigo_incorrecto', 'El código de la reunión no es correcto. Pídelo al organizador.');
   }
 
+  // En la mesa un mismo equipo registra a todos.
+  const maximo = mesa ? 0 : configuracionVigente().maximoPorCelular;
+  const equipo = textoCorto(datos.equipoId, 36);
+  if (maximo && !equipo) throw errorApi('datos_invalidos', 'Recarga la página e intenta de nuevo.');
+
   return guardarAsistente(
     evento,
     Object.assign(persona, {
@@ -31,8 +37,10 @@ function registrarAsistencia(datos) {
       ubicacion_estado: 'en_sitio',
       hora_dispositivo: Number.isNaN(capturado) ? '' : new Date(capturado).toISOString(),
       sin_conexion: sinConexion ? 'si' : 'no',
-      equipo_id: textoCorto(datos.equipoId, 36),
-    })
+      equipo_id: equipo,
+      registrado_por: mesa ? mesa.correo : '',
+    }),
+    maximo
   );
 }
 
@@ -50,21 +58,27 @@ function agregarAsistente(datos, admin) {
   );
 }
 
-function guardarAsistente(evento, asistente) {
+/** `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite. */
+function guardarAsistente(evento, asistente, maximo) {
   return conBloqueo(() => {
     const registrados = leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id);
+    const delEquipo = registrados.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
+    const restantes = (hechos) => (maximo ? Math.max(0, maximo - hechos) : null);
     // El celular reintenta si no recibió respuesta: el mismo envío no se guarda dos veces.
     const repetido = registrados.findIndex((fila) => fila.id === asistente.id);
-    if (repetido >= 0) return { numero: repetido + 1, hora: registrados[repetido].hora_servidor };
+    if (repetido >= 0) return { numero: repetido + 1, hora: registrados[repetido].hora_servidor, restantes: restantes(delEquipo) };
     if (registrados.some((fila) => String(fila.documento) === asistente.documento)) {
       throw errorApi('ya_registrado', 'Este número de documento ya está registrado en el evento.');
+    }
+    if (maximo && delEquipo >= maximo) {
+      throw errorApi('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
     }
     const hora = new Date().toISOString();
     agregarFila(
       'Asistentes',
       Object.assign(asistente, { evento_id: evento.id, hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora })
     );
-    return { numero: registrados.length + 1, hora };
+    return { numero: registrados.length + 1, hora, restantes: restantes(delEquipo + 1) };
   });
 }
 

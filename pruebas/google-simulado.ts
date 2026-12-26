@@ -15,9 +15,12 @@ const jwks = JSON.stringify({ keys: [{ ...llaves.publicKey.export({ format: 'jwk
 class Hoja {
   filas: unknown[][] = [];
   constructor(public nombre: string) {}
-  getMaxRows() { return 1000; }
+  getName() { return this.nombre; }
+  getMaxRows() { return 1; }
   getLastRow() { return this.filas.length; }
   clear() { this.filas = []; }
+  // Como en Google, un apóstrofo inicial marca el valor como texto y no se guarda.
+  appendRow(valores: string[]) { this.filas.push(valores.map((v) => v.replace(/^'/, ''))); }
   deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}
   getDataRange() { return { getValues: () => this.filas.map((f) => [...f]) }; }

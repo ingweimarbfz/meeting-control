@@ -6,7 +6,6 @@
 function instalar() {
   const propiedades = PropertiesService.getScriptProperties();
 
-  let libro;
   if (propiedades.getProperty('HOJA_ID')) {
     libro = SpreadsheetApp.openById(propiedades.getProperty('HOJA_ID'));
   } else {
@@ -16,9 +15,12 @@ function instalar() {
 
   Object.keys(HOJAS).forEach((nombre) => {
     const existente = libro.getSheetByName(nombre);
-    // Una pestaña con datos no se toca; una vacía recibe las columnas vigentes.
-    if (existente && existente.getLastRow() > 1) return;
     const columnas = HOJAS[nombre];
+    // En una pestaña con datos solo se agregan al final las columnas que falten.
+    if (existente && existente.getLastRow() > 1) {
+      agregarColumnas(existente, columnas);
+      return;
+    }
     const nueva = existente || libro.insertSheet(nombre);
     nueva.clear();
     // Texto sin formato: conserva celulares, códigos y fechas tal como llegan.
@@ -31,8 +33,32 @@ function instalar() {
     agregarFila('Administradores', { correo: Session.getEffectiveUser().getEmail(), activo: 'si' });
   }
 
+  estrenarColores();
+
   console.log('Hoja de cálculo: ' + libro.getUrl());
   if (!propiedades.getProperty('GOOGLE_CLIENT_ID')) {
     console.log('Falta agregar la propiedad GOOGLE_CLIENT_ID en la configuración del proyecto.');
   }
+}
+
+function agregarColumnas(destino, columnas) {
+  const actuales = destino.getDataRange().getValues()[0].filter(String);
+  if (actuales.some((columna, i) => columna !== columnas[i])) {
+    throw new Error('Las columnas de ' + destino.getName() + ' no están en el orden esperado. Revísalas antes de continuar.');
+  }
+  const nuevas = columnas.slice(actuales.length);
+  if (!nuevas.length) return;
+  destino.getRange(1, actuales.length + 1, destino.getMaxRows(), nuevas.length).setNumberFormat('@');
+  destino.getRange(1, actuales.length + 1, 1, nuevas.length).setValues([nuevas]).setFontWeight('bold');
+}
+
+/** Cambia el color inicial de las primeras versiones, si nadie eligió otro. */
+function estrenarColores() {
+  const anterior = '#0B6068';
+  leerFilas('Configuracion').forEach((fila, i) => {
+    if (['colorPrincipal', 'colorBotones'].includes(fila.clave) && String(fila.valor).toUpperCase() === anterior) {
+      hoja('Configuracion').getRange(i + 2, 2, 1, 1).setValues([[CONFIGURACION_INICIAL[fila.clave]]]);
+    }
+  });
+  CacheService.getScriptCache().remove(CACHE_CONFIGURACION);
 }

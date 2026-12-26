@@ -7,7 +7,9 @@
 const ACCIONES = {
   'configuracion.ver': { publica: true, ejecutar: () => verConfiguracion() },
   'evento.ver': { publica: true, ejecutar: (datos) => verEventoPublico(datos.codigo) },
-  'asistencia.registrar': { publica: true, ejecutar: (datos) => registrarAsistencia(datos) },
+  'asistencia.registrar': { publica: true, ejecutar: (datos, _admin, token) => registrarAsistencia(datos, token) },
+  // Pública porque quien atiende la mesa no es administrador: exigirMesa comprueba su correo.
+  'mesa.ver': { publica: true, ejecutar: (_datos, _admin, token) => exigirMesa(token) },
   'sesion.ver': { ejecutar: (_datos, admin) => admin },
   'panel.ver': { ejecutar: (datos) => verPanel(datos) },
   'eventos.listar': { ejecutar: () => listarEventos() },
@@ -16,6 +18,7 @@ const ACCIONES = {
   'asistentes.listar': { ejecutar: (datos) => listarAsistentes(datos.eventoId) },
   'asistentes.agregar': { ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
   'asistentes.eliminar': { ejecutar: (datos) => eliminarAsistente(datos.id) },
+  'configuracion.completa': { ejecutar: () => leerConfiguracion() },
   'configuracion.guardar': { ejecutar: (datos) => guardarConfiguracion(datos) },
 };
 
@@ -27,7 +30,7 @@ function doPost(e) {
       : null;
     if (!accion) throw errorApi('accion_desconocida', 'La acción solicitada no existe.');
     const admin = accion.publica === true ? null : exigirAdministrador(solicitud.token);
-    return responder({ ok: true, datos: accion.ejecutar(solicitud.datos || {}, admin) });
+    return responder({ ok: true, datos: accion.ejecutar(solicitud.datos || {}, admin, solicitud.token) });
   } catch (error) {
     if (error.codigo) {
       return responder({ ok: false, error: { codigo: error.codigo, mensaje: error.message } });

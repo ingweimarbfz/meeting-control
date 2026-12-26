@@ -1,20 +1,32 @@
-/** Marca y opciones del formulario. Todo lo que hay aquí es visible para los asistentes. */
+/** Marca, textos y reglas del registro. Lo que está en CLAVES_PRIVADAS solo lo ve un administrador. */
 const CONFIGURACION_INICIAL = {
   nombre: 'Tu organización',
   correoDatos: '',
   logo: '',
-  colorPrincipal: '#0B6068',
-  colorBotones: '#0B6068',
+  colorPrincipal: '#4F46E5',
+  colorBotones: '#DB2777',
   textoAutorizacion:
     'Autorizo el uso de mis datos y mi ubicación para registrar mi asistencia a este evento. ' +
     'Puedo consultar, corregir o eliminar mis datos escribiendo al correo de contacto.',
   autorizacionVersion: 1,
+  // 'abierto': cada quien se registra. 'mesa': solo registran los correos autorizados.
+  modoRegistro: 'abierto',
+  // Registros que puede hacer un mismo celular en cada evento. 0 es sin límite.
+  maximoPorCelular: 0,
+  correosMesa: '',
 };
+const CLAVES_PRIVADAS = ['correosMesa'];
 const CACHE_CONFIGURACION = 'configuracion';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
 function verConfiguracion() {
+  const publica = Object.assign({}, configuracionVigente());
+  CLAVES_PRIVADAS.forEach((clave) => delete publica[clave]);
+  return publica;
+}
+
+function configuracionVigente() {
   const cache = CacheService.getScriptCache();
   const guardada = cache.get(CACHE_CONFIGURACION);
   if (guardada) return JSON.parse(guardada);
@@ -58,10 +70,23 @@ function validarConfiguracion(datos) {
     colorPrincipal: texto('colorPrincipal', 7),
     colorBotones: texto('colorBotones', 7),
     textoAutorizacion: texto('textoAutorizacion', 4000),
+    modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',
+    maximoPorCelular: Number(datos.maximoPorCelular),
+    correosMesa: texto('correosMesa', 1000).toLowerCase().split(/[\s,;]+/).filter(Boolean).join(', '),
   };
   if (!configuracion.nombre) throw invalida('Escribe el nombre visible.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuracion.correoDatos)) {
     throw invalida('Escribe un correo válido para las solicitudes de datos.');
+  }
+  if (!(Number.isInteger(configuracion.maximoPorCelular) && configuracion.maximoPorCelular >= 0 && configuracion.maximoPorCelular <= 500)) {
+    throw invalida('El máximo de registros por celular debe ser un número entre 1 y 500.');
+  }
+  const correos = correosDeMesa(configuracion);
+  if (!correos.every((correo) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) {
+    throw invalida('Revisa los correos de la mesa de registro.');
+  }
+  if (configuracion.modoRegistro === 'mesa' && !correos.length) {
+    throw invalida('Escribe el correo que registrará a los asistentes en la mesa.');
   }
   if (![configuracion.colorPrincipal, configuracion.colorBotones].every((c) => /^#[0-9a-f]{6}$/i.test(c))) {
     throw invalida('Elige colores válidos.');
@@ -72,4 +97,8 @@ function validarConfiguracion(datos) {
     throw invalida('El logo debe ser una imagen PNG, JPG o WebP más liviana.');
   }
   return configuracion;
+}
+
+function correosDeMesa(configuracion) {
+  return configuracion.correosMesa.split(', ').filter(Boolean);
 }
