@@ -62,10 +62,16 @@ function agregarFila(nombre, datos) {
 
 function agregarFilas(nombre, lista) {
   if (!lista.length) return;
-  const destino = hoja(nombre);
+  let destino = hoja(nombre);
   const ultima = destino.getLastRow();
-  const faltan = ultima + lista.length - destino.getMaxRows();
-  if (faltan > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan + 500);
+  const faltan = () => ultima + lista.length - destino.getMaxRows();
+  if (faltan() > 0) {
+    // getMaxRows recuerda el tamaño que tenía la hoja al abrir el libro. Si otra solicitud
+    // la amplió mientras esta esperaba su turno, insertar aquí dejaría un hueco en medio.
+    libro = null;
+    destino = hoja(nombre);
+    if (faltan() > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan() + 500);
+  }
   escribirFilas(destino, ultima + 1, HOJAS[nombre], lista);
 }
 
