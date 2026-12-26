@@ -51,7 +51,7 @@ export function agrupar(fechas: string[], por: 'semana' | 'mes', maximo = 12): G
   const grupos: Grupo[] = [];
   const ultimo = Math.max(...inicios);
   for (let inicio = Math.min(...inicios); inicio <= ultimo; inicio = siguiente(inicio)) {
-    grupos.push({ etiqueta: etiqueta.format(inicio), cantidad: inicios.filter((i) => i === inicio).length });
+    grupos.push({ etiqueta: etiqueta.format(inicio).replace(' de ', ' '), cantidad: inicios.filter((i) => i === inicio).length });
   }
   return grupos.slice(-maximo);
 }

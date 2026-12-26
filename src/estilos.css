@@ -167,7 +167,8 @@ a.boton-claro { color: inherit; text-decoration: none; }
 .barras-verticales { display: flex; align-items: flex-end; gap: 6px; }
 .barras-verticales li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .barras-verticales i { width: 100%; max-width: 60px; background: #0b6068; border-radius: 4px 4px 0 0; }
-.barras-verticales small { font-size: 11px; text-align: center; }
+/* Dos líneas siempre, para que todas las barras partan de la misma base. */
+.barras-verticales small { min-height: 2.4em; font-size: 11px; line-height: 1.2; text-align: center; }
 .frecuentes li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dce3e7; font-size: 15px; }
 .frecuentes strong { white-space: nowrap; }
 .selector { display: flex; padding: 4px; border-radius: 8px; background: var(--fondo); }

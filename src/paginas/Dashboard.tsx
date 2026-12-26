@@ -5,6 +5,8 @@ import type { Acceso } from './Admin';
 
 const PERIODOS = [['30', 'Últimos 30 días'], ['90', 'Últimos 3 meses'], ['365', 'Último año'], ['', 'Todo']] as const;
 
+const MAXIMO = 12;
+
 export function Dashboard({ acceso }: { acceso: Acceso }) {
   const [dias, setDias] = useState('90');
   const [por, setPor] = useState<'semana' | 'mes'>('semana');
@@ -48,7 +50,7 @@ function Contenido({ panel, por, setPor }: { panel: Panel; por: 'semana' | 'mes'
     ['Personas distintas', panel.personas],
     ['Promedio por evento', Math.round(panel.asistencias / panel.eventos.length)],
   ] as const;
-  const grupos = agrupar(panel.eventos.map((e) => e.inicia), por);
+  const grupos = agrupar(panel.eventos.map((e) => e.inicia), por, MAXIMO);
   const nuevas = panel.personas - panel.recurrentes;
   return (
     <>
@@ -78,10 +80,11 @@ function Contenido({ panel, por, setPor }: { panel: Panel; por: 'semana' | 'mes'
             </div>
           </div>
           <Columnas grupos={grupos} />
+          {grupos.length === MAXIMO && <small>Se muestran {por === 'semana' ? `las últimas ${MAXIMO} semanas` : `los últimos ${MAXIMO} meses`}.</small>}
         </section>
         <section className="tarjeta menor">
           <h2>Nuevas y recurrentes</h2>
-          <Barras filas={[{ id: 'n', nombre: 'Vinieron una vez', valor: nuevas }, { id: 'r', nombre: 'Han vuelto', valor: panel.recurrentes }]} />
+          <Barras filas={[{ id: 'n', nombre: 'Primera vez', valor: nuevas }, { id: 'r', nombre: 'Han vuelto', valor: panel.recurrentes }]} />
           <h2>Por sexo</h2>
           <Barras filas={Object.entries(panel.sexos).sort((a, b) => b[1] - a[1]).map(([nombre, valor]) => ({ id: nombre, nombre, valor }))} />
           <h2>Registros por revisar</h2>

@@ -5,7 +5,13 @@ function verPanel(datos) {
     (evento) => Date.parse(evento.inicia) >= desde && Date.parse(evento.inicia) <= Date.now()
   );
   const incluidos = new Set(eventos.map((evento) => evento.id));
-  const asistencias = leerFilas('Asistentes').filter((fila) => incluidos.has(fila.evento_id));
+  const historia = leerFilas('Asistentes');
+  const asistencias = historia.filter((fila) => incluidos.has(fila.evento_id));
+  // Quien vino antes del periodo y vuelve en él también es recurrente.
+  const veces = {};
+  historia.forEach((fila) => {
+    veces[fila.documento] = (veces[fila.documento] || 0) + 1;
+  });
 
   const porEvento = {};
   const personas = {};
@@ -24,7 +30,7 @@ function verPanel(datos) {
       .sort((a, b) => Date.parse(b.inicia) - Date.parse(a.inicia)),
     asistencias: asistencias.length,
     personas: lista.length,
-    recurrentes: lista.filter((persona) => persona.eventos > 1).length,
+    recurrentes: Object.keys(personas).filter((documento) => veces[documento] > 1).length,
     frecuentes: lista.sort((a, b) => b.eventos - a.eventos || a.nombre.localeCompare(b.nombre)).slice(0, 8),
     sexos,
     manuales: asistencias.filter((fila) => fila.ubicacion_estado === 'manual').length,

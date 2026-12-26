@@ -253,7 +253,8 @@ describe('dashboard', () => {
     expect(panel.eventos.map((e: { nombre: string; asistentes: number }) => [e.nombre, e.asistentes])).toEqual([['B', 2], ['A', 1]]);
     expect(panel.frecuentes[0]).toEqual({ nombre: 'Ana Gil', eventos: 2 });
     const reciente = servidor.pedir('panel.ver', { desde: new Date(Date.now() - 0.75 * HORA).toISOString() }, crearToken()).datos;
-    expect(reciente.asistencias).toBe(2);
+    // Ana ya había venido a A, que queda fuera del periodo.
+    expect(reciente).toMatchObject({ asistencias: 2, personas: 2, recurrentes: 1 });
   });
 });
 
