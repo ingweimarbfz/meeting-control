@@ -1,6 +1,8 @@
 /** Marca, textos y reglas del registro. Lo que está en CLAVES_PRIVADAS solo lo ve un administrador. */
 const CONFIGURACION_INICIAL = {
   nombre: 'Tu organización',
+  // Frase corta que acompaña al nombre. Vacía: no se muestra.
+  lema: '',
   correoDatos: '',
   logo: '',
   colorPrincipal: '#4F46E5',
@@ -71,6 +73,7 @@ function validarConfiguracion(datos) {
   const invalida = (mensaje) => errorApi('datos_invalidos', mensaje);
   const configuracion = {
     nombre: texto('nombre', 80),
+    lema: texto('lema', 70),
     correoDatos: texto('correoDatos', 120),
     logo: String(datos.logo || ''),
     colorPrincipal: texto('colorPrincipal', 7),

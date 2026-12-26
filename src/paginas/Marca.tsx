@@ -15,8 +15,9 @@ export function LogoInicial() {
   );
 }
 
-export function Marca({ marca }: { marca: Pick<Configuracion, 'logo' | 'nombre'> }) {
+export function Marca({ marca }: { marca: Pick<Configuracion, 'logo' | 'nombre' | 'lema'> }) {
+  const lema = marca.lema && <small className="lema">{marca.lema}</small>;
   return marca.logo
-    ? <img className="logo" src={marca.logo} alt={marca.nombre} />
-    : <span className="marca-inicial"><LogoInicial /><strong className="logo-texto">{marca.nombre}</strong></span>;
+    ? <span className="marca-propia"><img className="logo" src={marca.logo} alt={marca.nombre} />{lema}</span>
+    : <span className="marca-inicial"><LogoInicial /><span><strong className="logo-texto">{marca.nombre}</strong>{lema}</span></span>;
 }

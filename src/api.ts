@@ -2,6 +2,8 @@ export type ModoRegistro = 'abierto' | 'mesa';
 
 export interface Configuracion {
   nombre: string;
+  /** Frase corta bajo el nombre. Vacía: no se muestra. */
+  lema: string;
   correoDatos: string;
   logo: string;
   colorPrincipal: string;

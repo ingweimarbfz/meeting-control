@@ -83,7 +83,7 @@ El ingreso es solo con Google porque GitHub [pide no enviar contraseñas](https:
 
 Al crear a un administrador o a un líder se le puede enviar un correo con el enlace y los pasos para entrar. El sobre de cada fila lo envía otra vez.
 
-- Sale del Gmail dueño de la hoja, con el nombre, el logo y los colores de Configuración. Las respuestas llegan al correo de contacto de Configuración.
+- Sale del Gmail dueño de la hoja, con el nombre, el lema, el logo y los colores de Configuración. El logo inicial se dibuja sin imágenes, porque muchos buzones las bloquean si el remitente es nuevo. Las respuestas llegan al correo de contacto de Configuración.
 - No tiene costo. Google permite [100 destinatarios al día](https://developers.google.com/apps-script/guides/services/quotas) en una cuenta de Gmail.
 - Si el envío falla, la cuenta queda creada: usa **Copiar enlace de ingreso**.
 - Requiere el permiso de enviar correo. Al actualizar desde una versión sin él, reemplaza también `appsscript.json` y ejecuta `instalar` para aceptarlo **antes** de crear la versión nueva; sin el permiso, el servidor deja de responder.

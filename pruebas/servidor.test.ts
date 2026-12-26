@@ -8,6 +8,7 @@ beforeEach(() => { servidor = crearServidor(); });
 const codigoDe = (respuesta: { error?: { codigo: string } }) => respuesta.error?.codigo;
 const valida = {
   nombre: 'Encuentros',
+  lema: 'Cerca de ti',
   correoDatos: 'datos@ejemplo.com',
   logo: '',
   colorPrincipal: '#1D4E9E',
@@ -32,7 +33,7 @@ describe('instalar', () => {
     expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro']);
     const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
     expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '' });
-    expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
+    expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ lema: '', colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
   });
   it('se detiene si alguien movió las columnas', () => {
     crearEvento();
@@ -529,7 +530,7 @@ describe('correo de ingreso', () => {
   const invitar = (sitio = SITIO) => servidor.pedir('administradores.invitar', { correo: 'ana@gmail.com', sitio }, crearToken());
 
   it('lleva el nombre de la organización, el rol, la cuenta y el enlace, sin dejar pasar HTML', () => {
-    servidor.pedir('configuracion.guardar', valida, crearToken());
+    servidor.pedir('configuracion.guardar', { ...valida, lema: 'Juntos <i>avanzamos</i>' }, crearToken());
     crear();
     expect(invitar().datos).toEqual({ correo: 'ana@gmail.com' });
     const [correo] = servidor.correos;
@@ -538,8 +539,11 @@ describe('correo de ingreso', () => {
     expect(correo.htmlBody).toContain('Ana &#60;b&#62;Gil&#60;/b&#62;');
     expect(correo.htmlBody).toContain(valida.colorPrincipal);
     expect(correo.body).toContain(`${SITIO}#/admin`);
-    expect(correo.inlineImages.logo.tipo).toBe('image/png');
-    expect(correo.inlineImages.logo.bytes.slice(1, 4)).toEqual([80, 78, 71]);
+    expect(correo.htmlBody).toContain('Juntos &#60;i&#62;avanzamos&#60;/i&#62;');
+    expect(correo.body).toContain('Encuentros\nJuntos <i>avanzamos</i>');
+    // El logo inicial no depende de imágenes, que muchos buzones bloquean.
+    expect(correo.htmlBody).not.toContain('<img');
+    expect(correo.inlineImages).toBeUndefined();
   });
   it('al líder le llega su propio enlace, y usa el logo de Configuración', () => {
     const logo = `data:image/png;base64,${Buffer.from('mi logo').toString('base64')}`;
