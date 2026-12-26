@@ -88,6 +88,10 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
               <label>Nombre visible
                 <input required maxLength={80} value={datos.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
               </label>
+              <label>Lema o descripción corta
+                <input maxLength={70} placeholder="Opcional" value={datos.lema ?? ''} onChange={(e) => cambiar({ lema: e.target.value })} />
+                <small>Hasta 70 caracteres. Aparece debajo del nombre en el sitio, el afiche del QR y los correos.</small>
+              </label>
               <label>Correo para solicitudes de datos
                 <input type="email" required maxLength={120} value={datos.correoDatos} onChange={(e) => cambiar({ correoDatos: e.target.value })} />
               </label>

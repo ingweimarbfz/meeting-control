@@ -2,6 +2,8 @@ export type ModoRegistro = 'abierto' | 'mesa';
 
 export interface Configuracion {
   nombre: string;
+  /** Frase corta bajo el nombre. Vacía: no se muestra. */
+  lema: string;
   correoDatos: string;
   logo: string;
   colorPrincipal: string;
@@ -216,6 +218,9 @@ export class ErrorApi extends Error {
 
 const URL_API: string = import.meta.env.VITE_API_URL ?? '';
 
+/** Dirección de esta web, sin la ruta ni los parámetros. */
+export const SITIO = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname}`;
+
 async function pedir<T>(accion: string, datos: unknown = {}, token?: string): Promise<T> {
   if (!URL_API) throw new ErrorApi('sin_conectar', 'Falta conectar el servidor de Google.');
   let respuesta;
@@ -240,6 +245,9 @@ export const api = {
   guardarAdministrador: (datos: { anterior?: string; correo: string; nombre: string; activo: boolean }, token: string) =>
     pedir<CuentaAdministrador>('administradores.guardar', datos, token),
   eliminarAdministrador: (correo: string, token: string) => pedir<{ correo: string }>('administradores.eliminar', { correo }, token),
+  // El correo sale del Gmail dueño de la hoja; `sitio` es la dirección de esta web.
+  invitarAdministrador: (correo: string, token: string) => pedir<{ correo: string }>('administradores.invitar', { correo, sitio: SITIO }, token),
+  invitarLider: (id: string, token: string) => pedir<{ correo: string }>('lideres.invitar', { id, sitio: SITIO }, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
   guardarEvento: (datos: DatosEvento, token: string) => pedir<Evento>('eventos.guardar', datos, token),

@@ -8,6 +8,7 @@ beforeEach(() => { servidor = crearServidor(); });
 const codigoDe = (respuesta: { error?: { codigo: string } }) => respuesta.error?.codigo;
 const valida = {
   nombre: 'Encuentros',
+  lema: 'Cerca de ti',
   correoDatos: 'datos@ejemplo.com',
   logo: '',
   colorPrincipal: '#1D4E9E',
@@ -135,7 +136,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 
 describe('permisos', () => {
   it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar',
-    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
+    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -509,7 +510,7 @@ describe('administradores', () => {
   it('no repite correos ni acepta datos incompletos', () => {
     guardar();
     expect(codigoDe(guardar())).toBe('ya_registrado');
-    expect(codigoDe(guardar({ correo: 'sin-arroba' }))).toBe('datos_invalidos');
+    for (const correo of ['sin-arroba', 'uno,dos@gmail.com']) expect(codigoDe(guardar({ correo }))).toBe('datos_invalidos');
     expect(codigoDe(guardar({ correo: 'otra@gmail.com', nombre: '' }))).toBe('datos_invalidos');
     expect(codigoDe(guardar({ anterior: 'nadie@gmail.com', correo: 'otra@gmail.com' }))).toBe('no_existe');
   });
@@ -520,5 +521,51 @@ describe('administradores', () => {
       expect(codigoDe(guardar({ anterior: correo, correo, activo: false }, ana()))).toBe('sin_permiso');
       expect(codigoDe(guardar({ anterior: correo, correo: 'otra@gmail.com' }, ana()))).toBe('sin_permiso');
     }
+  });
+});
+
+describe('correo de ingreso', () => {
+  const SITIO = 'https://ejemplo.github.io/web/';
+  const crear = (cambios = {}) => servidor.pedir('administradores.guardar', { nombre: 'Ana <b>Gil</b>', correo: 'ana@gmail.com', ...cambios }, crearToken());
+  const invitar = (sitio = SITIO) => servidor.pedir('administradores.invitar', { correo: 'ana@gmail.com', sitio }, crearToken());
+
+  it('lleva el nombre de la organización, el rol, la cuenta y el enlace, sin dejar pasar HTML', () => {
+    servidor.pedir('configuracion.guardar', { ...valida, lema: 'Juntos <i>avanzamos</i>' }, crearToken());
+    crear();
+    expect(invitar().datos).toEqual({ correo: 'ana@gmail.com' });
+    const [correo] = servidor.correos;
+    expect(correo).toMatchObject({ to: 'ana@gmail.com', name: 'Encuentros', subject: 'Tu acceso a Encuentros está listo', replyTo: 'datos@ejemplo.com' });
+    expect(correo.htmlBody).toContain(`href="${SITIO}#/admin"`);
+    expect(correo.htmlBody).toContain('Ana &#60;b&#62;Gil&#60;/b&#62;');
+    expect(correo.htmlBody).toContain(valida.colorPrincipal);
+    expect(correo.body).toContain(`${SITIO}#/admin`);
+    expect(correo.htmlBody).toContain('Juntos &#60;i&#62;avanzamos&#60;/i&#62;');
+    expect(correo.body).toContain('Encuentros\nJuntos <i>avanzamos</i>');
+    // El logo inicial no depende de imágenes, que muchos buzones bloquean.
+    expect(correo.htmlBody).not.toContain('<img');
+    expect(correo.inlineImages).toBeUndefined();
+  });
+  it('al líder le llega su propio enlace, y usa el logo de Configuración', () => {
+    const logo = `data:image/png;base64,${Buffer.from('mi logo').toString('base64')}`;
+    servidor.pedir('configuracion.guardar', { ...valida, logo }, crearToken());
+    const { id } = servidor.pedir('lideres.guardar', { nombre: 'Rosa Díaz', correo: 'rosa@gmail.com' }, crearToken()).datos;
+    expect(servidor.pedir('lideres.invitar', { id, sitio: SITIO }, crearToken()).ok).toBe(true);
+    expect(servidor.correos[0].body).toContain(`${SITIO}#/lider`);
+    expect(Buffer.from(servidor.correos[0].inlineImages.logo.bytes).toString()).toBe('mi logo');
+  });
+  it('no sale a cuentas inactivas o que no existen, ni con un enlace extraño', () => {
+    expect(codigoDe(invitar())).toBe('no_existe');
+    crear();
+    for (const sitio of ['javascript:alert(1)', 'http://ejemplo.com/', 'https://ejemplo.com/"onclick="x', '']) expect(codigoDe(invitar(sitio))).toBe('datos_invalidos');
+    crear({ anterior: 'ana@gmail.com', activo: false });
+    expect(codigoDe(invitar())).toBe('datos_invalidos');
+    expect(servidor.correos).toEqual([]);
+  });
+  it('avisa si se acabó el cupo del día o si Google no pudo enviarlo', () => {
+    crear();
+    servidor.estado.fallaElCorreo = true;
+    expect(codigoDe(invitar())).toBe('correo_fallido');
+    servidor.estado.cupoDeCorreos = 0;
+    expect(codigoDe(invitar())).toBe('sin_cupo');
   });
 });
