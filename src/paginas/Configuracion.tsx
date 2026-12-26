@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { api, ErrorApi, type Configuracion as Datos } from '../api';
+import { api, type Configuracion as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
+import type { Acceso } from './Admin';
 import { Marca } from './Marca';
 
 const PALETAS = [
@@ -15,12 +16,11 @@ const PALETAS = [
 
 interface Props {
   marca: Datos;
-  token: string;
+  acceso: Acceso;
   alGuardar: (marca: Datos) => void;
-  alVencerSesion: () => void;
 }
 
-export function Configuracion({ marca, token, alGuardar, alVencerSesion }: Props) {
+export function Configuracion({ marca, acceso, alGuardar }: Props) {
   const [datos, setDatos] = useState(marca);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
@@ -46,13 +46,12 @@ export function Configuracion({ marca, token, alGuardar, alVencerSesion }: Props
     setGuardando(true);
     setAviso(undefined);
     try {
-      const guardada = await api.guardarConfiguracion(datos, token);
+      const guardada = await api.guardarConfiguracion(datos, acceso.token);
       setDatos(guardada);
       alGuardar(guardada);
       setAviso({ texto: 'Cambios guardados.' });
     } catch (error) {
-      if (error instanceof ErrorApi && error.codigo === 'sesion_invalida') return alVencerSesion();
-      setAviso({ texto: (error as Error).message, error: true });
+      setAviso({ texto: acceso.fallo(error), error: true });
     } finally {
       setGuardando(false);
     }

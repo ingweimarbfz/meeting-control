@@ -33,7 +33,16 @@ Usa la cuenta que va a guardar la información.
 2. En **Orígenes autorizados de JavaScript** agrega `http://localhost`, `http://localhost:5173` y el dominio donde se publique la web.
 3. El ID de cliente es `VITE_GOOGLE_CLIENT_ID`. Agrégalo también en Apps Script, en **Configuración del proyecto > Propiedades del script**, con el nombre `GOOGLE_CLIENT_ID`.
 
-Al cambiar el servidor, vuelve a pegar el código y edita la implementación existente con una versión nueva; así la dirección no cambia.
+**Al cambiar el servidor:** vuelve a pegar el código, ejecuta `instalar` si cambiaron las columnas (no borra datos) y edita la implementación existente con una versión nueva; así la dirección no cambia.
+
+## Uso en un evento
+
+1. En **Eventos**, crea el evento con su horario, el punto del mapa y el radio permitido. Imprime el QR.
+2. El registro solo funciona dentro del horario y del radio. Un mismo celular puede registrar a varias personas.
+3. Si a alguien le falla el GPS, usa **Asistentes > Registro manual**. Queda marcado con el correo del administrador.
+4. Sin internet, el celular que ya abrió la página del evento guarda los registros y los envía al recuperar la señal, hasta 48 horas después del cierre. Un celular que nunca la abrió necesita internet la primera vez: si el lugar no tiene señal, abre antes el QR en el celular de quien organiza.
+
+El GPS de un celular se puede falsificar. La lista muestra la distancia y cuántos registros hizo cada equipo para revisar los casos raros; el código dictado es una barrera adicional.
 
 ## Administradores
 

@@ -2,7 +2,7 @@
 const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
-    'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'estado', 'creado_por', 'creado_en',
+    'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'creado_por', 'creado_en',
   ],
   Asistentes: [
     'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
@@ -40,6 +40,33 @@ function leerFilas(nombre) {
  */
 function celdaSegura(valor) {
   return typeof valor === 'string' && /^\s*[=+\-@]/.test(valor) ? ' ' + valor.trim() : valor;
+}
+
+/** Agrega un objeto como fila. Todo se guarda como texto para conservar ceros y signos. */
+function agregarFila(nombre, datos) {
+  const destino = hoja(nombre);
+  const numero = destino.getLastRow() + 1;
+  if (numero > destino.getMaxRows()) destino.insertRowsAfter(destino.getMaxRows(), 500);
+  escribirFila(destino, numero, HOJAS[nombre], datos);
+}
+
+function reemplazarFila(nombre, id, datos) {
+  escribirFila(hoja(nombre), numeroDeFila(nombre, id), HOJAS[nombre], datos);
+}
+
+function eliminarFila(nombre, id) {
+  hoja(nombre).deleteRow(numeroDeFila(nombre, id));
+}
+
+function escribirFila(destino, numero, columnas, datos) {
+  const valores = columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])));
+  destino.getRange(numero, 1, 1, columnas.length).setNumberFormat('@').setValues([valores]);
+}
+
+function numeroDeFila(nombre, id) {
+  const posicion = leerFilas(nombre).findIndex((fila) => fila.id === id);
+  if (!id || posicion < 0) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
+  return posicion + 2;
 }
 
 function conBloqueo(tarea) {

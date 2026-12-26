@@ -15,10 +15,81 @@ export interface EventoPublico {
   direccion: string;
   inicia: string;
   termina: string;
-  abierto: boolean;
-  latitud: number | null;
-  longitud: number | null;
-  radioM: number | null;
+  estado: EstadoEvento;
+  pideCodigo: boolean;
+}
+
+export type EstadoEvento = 'programado' | 'abierto' | 'cerrado';
+
+export interface DatosEvento {
+  id?: string;
+  nombre: string;
+  tipo: string;
+  lugar: string;
+  direccion: string;
+  inicia: string;
+  termina: string;
+  latitud: number;
+  longitud: number;
+  radioM: number;
+  codigoDictado: string;
+}
+
+export interface Evento extends DatosEvento {
+  id: string;
+  codigo: string;
+  estado: EstadoEvento;
+  asistentes: number;
+}
+
+export interface Persona {
+  nombre: string;
+  documento: string;
+  celular: string;
+  correo: string;
+  sexo: string;
+  direccion: string;
+  mayorDeEdad: boolean;
+  autoriza: boolean;
+  autorizacionVersion: number;
+}
+
+export interface Registro extends Persona {
+  id: string;
+  codigo: string;
+  codigoDictado: string;
+  latitud: number;
+  longitud: number;
+  precision: number;
+  capturadoEn: string;
+  equipoId: string;
+}
+
+export interface Asistente {
+  id: string;
+  nombre: string;
+  documento: string;
+  celular: string;
+  correo: string;
+  sexo: string;
+  direccion: string;
+  distanciaM: number | null;
+  ubicacion: 'en_sitio' | 'manual';
+  hora: string;
+  sinConexion: boolean;
+  equipoId: string;
+  registradoPor: string;
+}
+
+export interface Panel {
+  eventos: { id: string; nombre: string; inicia: string; asistentes: number }[];
+  asistencias: number;
+  personas: number;
+  recurrentes: number;
+  frecuentes: { nombre: string; eventos: number }[];
+  sexos: Record<string, number>;
+  manuales: number;
+  sinConexion: number;
 }
 
 export interface Administrador {
@@ -51,7 +122,16 @@ async function pedir<T>(accion: string, datos: unknown = {}, token?: string): Pr
 export const api = {
   verConfiguracion: () => pedir<Configuracion>('configuracion.ver'),
   verEvento: (codigo: string) => pedir<EventoPublico>('evento.ver', { codigo }),
+  registrar: (registro: Registro) => pedir<{ numero: number; hora: string }>('asistencia.registrar', registro),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
+  verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
+  listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
+  guardarEvento: (datos: DatosEvento, token: string) => pedir<Evento>('eventos.guardar', datos, token),
+  cerrarEvento: (id: string, token: string) => pedir<Evento>('eventos.cerrar', { id }, token),
+  listarAsistentes: (eventoId: string, token: string) => pedir<Asistente[]>('asistentes.listar', { eventoId }, token),
+  agregarAsistente: (eventoId: string, datos: Persona, token: string) =>
+    pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
+  eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
   guardarConfiguracion: (datos: Configuracion, token: string) =>
     pedir<Configuracion>('configuracion.guardar', datos, token),
 };

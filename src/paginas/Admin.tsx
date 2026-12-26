@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type Administrador, type Configuracion as DatosMarca } from '../api';
+import { api, ErrorApi, type Administrador, type Configuracion as DatosMarca } from '../api';
 import { cargarGoogle, CLIENTE_GOOGLE, olvidarSesionGoogle } from '../google';
+import { Asistentes } from './Asistentes';
 import { Configuracion } from './Configuracion';
+import { Dashboard } from './Dashboard';
+import { Eventos } from './Eventos';
 import { Marca } from './Marca';
 
 const SECCIONES = [
@@ -11,13 +14,20 @@ const SECCIONES = [
   ['configuracion', 'Configuración'],
 ] as const;
 
+/** Acceso que recibe cada sección. `fallo` devuelve el mensaje o cierra la sesión si venció. */
+export interface Acceso {
+  token: string;
+  fallo: (error: unknown) => string;
+}
+
 interface Props {
   seccion?: string;
+  id?: string;
   marca: DatosMarca;
   alCambiarMarca: (marca: DatosMarca) => void;
 }
 
-export function Admin({ seccion = 'dashboard', marca, alCambiarMarca }: Props) {
+export function Admin({ seccion = 'dashboard', id, marca, alCambiarMarca }: Props) {
   // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
   const [sesion, setSesion] = useState<{ token: string; admin: Administrador }>();
   const [aviso, setAviso] = useState('');
@@ -32,32 +42,32 @@ export function Admin({ seccion = 'dashboard', marca, alCambiarMarca }: Props) {
     return <Ingreso marca={marca} aviso={aviso} alEntrar={(token, admin) => setSesion({ token, admin })} />;
   }
 
-  const titulo = SECCIONES.find(([id]) => id === seccion)?.[1] ?? 'Dashboard';
+  const acceso: Acceso = {
+    token: sesion.token,
+    fallo: (error) => {
+      if (error instanceof ErrorApi && error.codigo === 'sesion_invalida') {
+        salir('Tu sesión venció. Entra de nuevo para continuar.');
+      }
+      return (error as Error).message;
+    },
+  };
+  const actual = SECCIONES.some(([clave]) => clave === seccion) ? seccion : 'dashboard';
   return (
     <div className="panel">
       <nav aria-label="Principal">
         <Marca marca={marca} />
-        {SECCIONES.map(([id, nombre]) => (
-          <a key={id} href={`#/admin/${id}`} aria-current={titulo === nombre ? 'page' : undefined}>{nombre}</a>
+        {SECCIONES.map(([clave, nombre]) => (
+          <a key={clave} href={`#/admin/${clave}`} aria-current={actual === clave ? 'page' : undefined}>{nombre}</a>
         ))}
         <div className="cuenta">
           <span>{sesion.admin.correo}</span>
           <button onClick={() => salir()}>Cerrar sesión</button>
         </div>
       </nav>
-      {seccion === 'configuracion' ? (
-        <Configuracion
-          marca={marca}
-          token={sesion.token}
-          alGuardar={alCambiarMarca}
-          alVencerSesion={() => salir('Tu sesión venció. Entra de nuevo para continuar.')}
-        />
-      ) : (
-        <main>
-          <h1>{titulo}</h1>
-          <p>Esta sección se construye en la fase 3.</p>
-        </main>
-      )}
+      {actual === 'dashboard' && <Dashboard acceso={acceso} />}
+      {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} />}
+      {actual === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
+      {actual === 'configuracion' && <Configuracion marca={marca} acceso={acceso} alGuardar={alCambiarMarca} />}
     </div>
   );
 }

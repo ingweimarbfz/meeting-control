@@ -15,9 +15,12 @@ function instalar() {
   }
 
   Object.keys(HOJAS).forEach((nombre) => {
-    if (libro.getSheetByName(nombre)) return;
+    const existente = libro.getSheetByName(nombre);
+    // Una pestaña con datos no se toca; una vacía recibe las columnas vigentes.
+    if (existente && existente.getLastRow() > 1) return;
     const columnas = HOJAS[nombre];
-    const nueva = libro.insertSheet(nombre);
+    const nueva = existente || libro.insertSheet(nombre);
+    nueva.clear();
     // Texto sin formato: conserva celulares, códigos y fechas tal como llegan.
     nueva.getRange(1, 1, nueva.getMaxRows(), columnas.length).setNumberFormat('@');
     nueva.getRange(1, 1, 1, columnas.length).setValues([columnas]).setFontWeight('bold');
@@ -25,7 +28,7 @@ function instalar() {
   });
 
   if (leerFilas('Administradores').length === 0) {
-    hoja('Administradores').appendRow([Session.getEffectiveUser().getEmail(), '', 'si']);
+    agregarFila('Administradores', { correo: Session.getEffectiveUser().getEmail(), activo: 'si' });
   }
 
   console.log('Hoja de cálculo: ' + libro.getUrl());

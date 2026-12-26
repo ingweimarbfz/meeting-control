@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearServidor, crearToken, DUENO } from './google-simulado';
 
 let servidor: ReturnType<typeof crearServidor>;
@@ -94,18 +95,166 @@ describe('configuración', () => {
   });
 });
 
-describe('evento público', () => {
-  it('muestra el evento por su código, sin datos internos', () => {
-    servidor.hojas.get('Eventos')!.filas.push([
-      'id1', 'AB12CD', 'Encuentro', 'Reunión general', 'Salón', 'Calle 5', '2026-12-26T16:00:00-05:00',
-      '2026-12-26T18:00:00-05:00', 4.6, -74.1, 200, '', 'abierto', DUENO, '2026-12-20',
-    ]);
-    const { datos } = servidor.pedir('evento.ver', { codigo: ' ab12cd ' });
-    expect(datos).toMatchObject({ codigo: 'AB12CD', abierto: true, latitud: 4.6, radioM: 200 });
-    expect(JSON.stringify(datos)).not.toContain(DUENO);
+const HORA = 3600000;
+const PUNTO = { latitud: 4.6, longitud: -74.1 };
+const nuevoEvento = (cambios = {}) => ({
+  nombre: 'Encuentro', tipo: 'Reunión general', lugar: 'Salón', direccion: 'Calle 5',
+  inicia: new Date(Date.now() - HORA).toISOString(), termina: new Date(Date.now() + HORA).toISOString(),
+  ...PUNTO, radioM: 200, codigoDictado: '', ...cambios,
+});
+const crearEvento = (cambios = {}) => servidor.pedir('eventos.guardar', nuevoEvento(cambios), crearToken()).datos;
+const persona = (codigo: string, cambios = {}) => ({
+  id: randomUUID(), codigo, nombre: 'Laura  Quintero', documento: '1.020.300', celular: '', correo: '', sexo: 'Mujer',
+  direccion: '', ...PUNTO, precision: 10, capturadoEn: new Date().toISOString(), equipoId: 'equipo-1',
+  mayorDeEdad: true, autoriza: true, autorizacionVersion: 1, ...cambios,
+});
+const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.registrar', persona(codigo, cambios));
+const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
+
+describe('permisos', () => {
+  it.each(['panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar'])(
+    '%s exige un administrador', (accion) => {
+      expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
+      expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
+    });
+});
+
+describe('eventos', () => {
+  it('se crea con un código y el público no ve el punto GPS, el código dictado ni quién lo creó', () => {
+    const evento = crearEvento({ codigoDictado: '0412' });
+    expect(evento.codigo).toMatch(/^[A-Z2-9]{6}$/);
+    expect(evento.codigoDictado).toBe('0412');
+    const { datos } = servidor.pedir('evento.ver', { codigo: ` ${evento.codigo.toLowerCase()} ` });
+    expect(datos).toEqual({
+      codigo: evento.codigo, nombre: 'Encuentro', lugar: 'Salón', direccion: 'Calle 5',
+      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true,
+    });
   });
   it.each(['', 'NOEXISTE', undefined])('avisa cuando el código es %s', (codigo) => {
     expect(codigoDe(servidor.pedir('evento.ver', { codigo }))).toBe('evento_no_existe');
+  });
+  it('se edita sin cambiar el QR y el cambio se ve de inmediato', () => {
+    const evento = crearEvento();
+    servidor.pedir('evento.ver', { codigo: evento.codigo });
+    const editado = servidor.pedir('eventos.guardar', { ...evento, nombre: 'Otro nombre' }, crearToken()).datos;
+    expect(editado.codigo).toBe(evento.codigo);
+    expect(servidor.pedir('evento.ver', { codigo: evento.codigo }).datos.nombre).toBe('Otro nombre');
+    expect(servidor.pedir('eventos.listar', {}, crearToken()).datos).toHaveLength(1);
+  });
+  it.each([
+    ['sin nombre', { nombre: '' }],
+    ['con cierre antes del inicio', { termina: new Date(Date.now() - 2 * HORA).toISOString() }],
+    ['sin punto', { latitud: null }],
+    ['con radio enorme', { radioM: 50000 }],
+    ['con código dictado inválido', { codigoDictado: '12' }],
+  ])('rechaza un evento %s', (_caso, cambio) => {
+    expect(codigoDe(servidor.pedir('eventos.guardar', nuevoEvento(cambio), crearToken()))).toBe('datos_invalidos');
+  });
+});
+
+describe('registro de asistencia', () => {
+  it('guarda a la persona y devuelve su número', () => {
+    const evento = crearEvento();
+    expect(registrar(evento.codigo).datos.numero).toBe(1);
+    expect(listar(evento.id)[0]).toMatchObject({
+      nombre: 'Laura Quintero', documento: '1020300', ubicacion: 'en_sitio', distanciaM: 0, sinConexion: false,
+    });
+  });
+  it('permite registrar a varias personas desde el mismo celular', () => {
+    const evento = crearEvento();
+    for (const documento of ['1111', '2222', '3333']) expect(registrar(evento.codigo, { documento }).ok).toBe(true);
+    expect(new Set(listar(evento.id).map((a: { equipoId: string }) => a.equipoId))).toEqual(new Set(['equipo-1']));
+  });
+  it('no repite a una persona en el evento, aunque escriba distinto el documento', () => {
+    const evento = crearEvento();
+    registrar(evento.codigo);
+    expect(codigoDe(registrar(evento.codigo, { documento: '1020300' }))).toBe('ya_registrado');
+    expect(registrar(crearEvento().codigo).ok).toBe(true);
+  });
+  it('un reintento del mismo envío no se duplica', () => {
+    const evento = crearEvento();
+    const envio = persona(evento.codigo);
+    const primera = servidor.pedir('asistencia.registrar', envio);
+    expect(servidor.pedir('asistencia.registrar', envio)).toEqual(primera);
+    expect(listar(evento.id)).toHaveLength(1);
+  });
+  it.each([
+    ['fuera del radio', { latitud: 4.61 }, 'fuera_del_lugar'],
+    ['con GPS muy impreciso y lejos', { latitud: 4.61, precision: 900 }, 'gps_impreciso'],
+    ['sin ubicación', { latitud: undefined }, 'sin_ubicacion'],
+    ['con precisión falsa', { latitud: 4.61, precision: -5 }, 'sin_ubicacion'],
+    ['sin autorizar', { autoriza: false }, 'datos_invalidos'],
+    ['menor de edad', { mayorDeEdad: false }, 'datos_invalidos'],
+    ['sin documento', { documento: '' }, 'datos_invalidos'],
+    ['sin sexo', { sexo: '' }, 'datos_invalidos'],
+    ['con correo inválido', { correo: 'x' }, 'datos_invalidos'],
+  ])('rechaza a alguien %s', (_caso, cambio, codigo) => {
+    const evento = crearEvento();
+    expect(codigoDe(registrar(evento.codigo, cambio))).toBe(codigo);
+    expect(listar(evento.id)).toHaveLength(0);
+  });
+  it('tolera el error normal del GPS cerca del borde', () => {
+    expect(registrar(crearEvento().codigo, { latitud: 4.6025, precision: 90 }).ok).toBe(true);
+  });
+  it('solo funciona durante la reunión', () => {
+    const antes = crearEvento({ inicia: new Date(Date.now() + HORA / 2).toISOString() });
+    expect(codigoDe(registrar(antes.codigo))).toBe('evento_programado');
+    const evento = crearEvento();
+    servidor.pedir('evento.ver', { codigo: evento.codigo });
+    servidor.pedir('eventos.cerrar', { id: evento.id }, crearToken());
+    vi.useFakeTimers({ now: Date.now() + 1000 });
+    expect(codigoDe(registrar(evento.codigo))).toBe('evento_cerrado');
+    vi.useRealTimers();
+  });
+  it('recibe después lo que se guardó sin internet durante la reunión', () => {
+    const evento = crearEvento({ inicia: new Date(Date.now() - 5 * HORA).toISOString(), termina: new Date(Date.now() - 3 * HORA).toISOString() });
+    expect(registrar(evento.codigo, { capturadoEn: new Date(Date.now() - 4 * HORA).toISOString() }).ok).toBe(true);
+    expect(listar(evento.id)[0].sinConexion).toBe(true);
+    expect(codigoDe(registrar(evento.codigo, { documento: '9999', capturadoEn: new Date(Date.now() - HORA).toISOString() }))).toBe('evento_cerrado');
+    const viejo = crearEvento({ inicia: new Date(Date.now() - 60 * HORA).toISOString(), termina: new Date(Date.now() - 50 * HORA).toISOString() });
+    expect(codigoDe(registrar(viejo.codigo, { capturadoEn: new Date(Date.now() - 55 * HORA).toISOString() }))).toBe('evento_cerrado');
+  });
+  it('exige el código dictado cuando el evento lo tiene', () => {
+    const evento = crearEvento({ codigoDictado: '0412' });
+    expect(codigoDe(registrar(evento.codigo, { codigoDictado: '412' }))).toBe('codigo_incorrecto');
+    expect(registrar(evento.codigo, { codigoDictado: '0412' }).ok).toBe(true);
+  });
+});
+
+describe('administración de asistentes', () => {
+  it('registra a mano sin GPS, con la autorización de la persona, y deja constancia', () => {
+    const evento = crearEvento();
+    const datos = { ...persona(''), eventoId: evento.id, latitud: undefined };
+    expect(codigoDe(servidor.pedir('asistentes.agregar', { ...datos, autoriza: false }, crearToken()))).toBe('datos_invalidos');
+    expect(servidor.pedir('asistentes.agregar', datos, crearToken()).ok).toBe(true);
+    expect(listar(evento.id)[0]).toMatchObject({ ubicacion: 'manual', registradoPor: DUENO, distanciaM: null });
+  });
+  it('elimina solo el registro indicado', () => {
+    const evento = crearEvento();
+    registrar(evento.codigo, { documento: '1111' });
+    registrar(evento.codigo, { documento: '2222' });
+    const [primero] = listar(evento.id);
+    servidor.pedir('asistentes.eliminar', { id: primero.id }, crearToken());
+    expect(listar(evento.id).map((a: { documento: string }) => a.documento)).toEqual(['2222']);
+    expect(codigoDe(servidor.pedir('asistentes.eliminar', { id: primero.id }, crearToken()))).toBe('no_existe');
+    expect(codigoDe(servidor.pedir('asistentes.eliminar', {}, crearToken()))).toBe('no_existe');
+  });
+});
+
+describe('dashboard', () => {
+  it('cuenta asistencias, personas y recurrentes en el periodo', () => {
+    const a = crearEvento({ nombre: 'A' });
+    const b = crearEvento({ nombre: 'B', inicia: new Date(Date.now() - HORA / 2).toISOString() });
+    registrar(a.codigo, { documento: '1111', nombre: 'Ana Gil' });
+    registrar(b.codigo, { documento: '1111', nombre: 'Ana Gil' });
+    registrar(b.codigo, { documento: '2222', nombre: 'Beto Paz', sexo: 'Hombre' });
+    const panel = servidor.pedir('panel.ver', {}, crearToken()).datos;
+    expect(panel).toMatchObject({ asistencias: 3, personas: 2, recurrentes: 1, sexos: { Mujer: 1, Hombre: 1 } });
+    expect(panel.eventos.map((e: { nombre: string; asistentes: number }) => [e.nombre, e.asistentes])).toEqual([['B', 2], ['A', 1]]);
+    expect(panel.frecuentes[0]).toEqual({ nombre: 'Ana Gil', eventos: 2 });
+    const reciente = servidor.pedir('panel.ver', { desde: new Date(Date.now() - 0.75 * HORA).toISOString() }, crearToken()).datos;
+    // Ana ya había venido a A, que queda fuera del periodo.
+    expect(reciente).toMatchObject({ asistencias: 2, personas: 2, recurrentes: 1 });
   });
 });
 
