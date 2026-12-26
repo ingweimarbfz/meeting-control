@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { MdDelete, MdDownload, MdGroups, MdPersonAdd, MdPrint, MdRefresh, MdSearch } from 'react-icons/md';
 import { api, type Asistente, type Configuracion, type Evento } from '../api';
+import { conFecha, descargarExcel } from '../excel';
+import { normalizar } from '../texto';
 import { fechaCorta, fechaLarga, fechaYHora, hora } from '../fechas';
-import type { Acceso } from './Admin';
+import type { Acceso } from './Marco';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
@@ -12,8 +14,6 @@ interface Props {
   eventoId?: string;
   marca: Configuracion;
 }
-
-const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const ubicacion = (a: Asistente) => (a.ubicacion === 'manual' ? 'Registro manual' : `En el lugar, ${a.distanciaM} m`);
 
@@ -67,18 +67,16 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
     }
   };
 
-  const descargarExcel = async () => {
+  const descargar = async () => {
     if (!evento) return;
-    const { default: escribir } = await import('write-excel-file/browser');
-    const encabezado = ['Nombre', 'Documento', 'Sexo', 'Celular', 'Correo', 'Dirección', 'Hora', 'Ubicación', 'Sin conexión', 'Registros desde el mismo equipo', 'Registrado por'];
-    const filas = visibles.map((a) => [
-      a.nombre, a.documento, a.sexo, a.celular, a.correo, a.direccion, fechaYHora(a.hora), ubicacion(a),
-      a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor,
-    ]);
-    await escribir(
-      [encabezado.map((value) => ({ value, fontWeight: 'bold' as const })), ...filas.map((fila) => fila.map((value) => ({ value, type: String })))],
-      { columns: [28, 16, 16, 16, 28, 28, 26, 22, 14, 20, 26].map((width) => ({ width })) },
-    ).toFile(`Asistentes - ${evento.nombre.replace(/[\\/:*?"<>|]/g, ' ')} - ${fechaCorta(evento.inicia)}.xlsx`);
+    await descargarExcel(
+      conFecha(`Asistentes - ${evento.nombre}`, evento.inicia),
+      [['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Hora', 26], ['Ubicación', 22], ['Sin conexión', 14], ['Registros desde el mismo equipo', 20], ['Registrado por', 26]],
+      visibles.map((a) => [
+        a.nombre, a.documento, a.sexo, a.celular, a.correo, a.direccion, fechaYHora(a.hora), ubicacion(a),
+        a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor,
+      ]),
+    );
   };
 
   if (eventos && !evento) {
@@ -94,7 +92,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
         </div>
         <div className="fila no-imprimir">
           <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>
-          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargarExcel().catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'))}><MdDownload />Descargar Excel</button>
+          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargar().catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'))}><MdDownload />Descargar Excel</button>
           <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}><MdPrint />Imprimir o guardar PDF</button>
           <button className="boton-icono con-borde" title="Actualizar" aria-label="Actualizar" disabled={!evento} onClick={cargar}><MdRefresh /></button>
         </div>

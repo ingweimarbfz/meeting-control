@@ -4,6 +4,7 @@ Registro de asistencia a eventos: cada persona escanea un QR y se registra desde
 
 - **Web** (`src/`): React y Vite, pensada para GitHub Pages.
 - **Servidor** (`apps-script/`): Google Apps Script. Guarda los registros en una hoja de cálculo privada.
+- **Logo** (`public/logo.svg`): el que se usa mientras no se suba otro en Configuración.
 
 ## Desarrollo
 
@@ -54,6 +55,19 @@ Se elige en **Configuración** y cada evento puede cambiarlo:
 ### Muchos registros a la vez
 
 El servidor guarda por lotes y en turnos: quien obtiene el turno escribe lo suyo y lo que esperaba en la cola. Escribir en la hoja sin turno pierde filas. En la prueba con 300 registros en dos minutos, todos quedaron guardados; con 90 en el mismo segundo, el último tardó 28 segundos.
+
+## Líderes y listados
+
+1. En **Líderes**, el administrador crea a cada líder con su nombre y su correo de Google, y le envía el enlace de ingreso (`#/lider`).
+2. La primera vez, el líder completa sus datos: documento, celular, sector, departamento, ciudad y tipo de zona (barrio, corregimiento, vereda, caserío…).
+3. Después agrega a las personas a su cargo con sus datos de contacto. No se pide ubicación GPS.
+
+- Cada líder solo ve, corrige y elimina su propio listado. El servidor lo comprueba en cada solicitud.
+- Al desactivar a un líder pierde el acceso de inmediato y su listado se conserva.
+- Un documento no se repite dentro de un listado, pero sí puede estar en los de varios líderes. **Dashboard de líderes** muestra cuántos son.
+- En **Configuración** se definen los sectores y el texto de autorización de estas personas, que debe decir para qué se usarán sus datos.
+
+Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA del DANE, tomados del paquete [@colombia-kit/divipola](https://www.npmjs.com/package/@colombia-kit/divipola) (datos con licencia CC BY-SA 4.0), con algunos nombres abreviados, como Cali o Cúcuta.
 
 ## Administradores
 
