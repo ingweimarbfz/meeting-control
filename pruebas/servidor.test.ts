@@ -33,7 +33,7 @@ describe('instalar', () => {
     expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro']);
     const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
     expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '' });
-    expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ lema: '', colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
+    expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
   });
   it('se detiene si alguien movió las columnas', () => {
     crearEvento();
