@@ -18,6 +18,7 @@ class Hoja {
   getName() { return this.nombre; }
   getMaxRows() { return 1000; }
   getLastRow() { return this.filas.length; }
+  insertRowsAfter() {}
   clear() { this.filas = []; }
   deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}

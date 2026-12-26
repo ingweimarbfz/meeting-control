@@ -201,6 +201,17 @@ describe('registro de asistencia', () => {
     expect(servidor.pedir('asistencia.registrar', envio)).toEqual(primera);
     expect(listar(evento.id)).toHaveLength(1);
   });
+  it('las filas vacías en medio de la hoja no cuentan ni desplazan los registros', () => {
+    const evento = crearEvento();
+    registrar(evento.codigo, { documento: '1111' });
+    const hoja = servidor.hojas.get('Asistentes')!;
+    hoja.filas.push(Array(21).fill(''), Array(21).fill(''));
+    expect(registrar(evento.codigo, { documento: '2222' }).datos.numero).toBe(2);
+    const lista = listar(evento.id);
+    expect(lista.map((a: { documento: string }) => a.documento)).toEqual(['1111', '2222']);
+    servidor.pedir('asistentes.eliminar', { id: lista[1].id }, crearToken());
+    expect(hoja.filas.map((fila) => fila[3])).toEqual(['documento', '1111', '', '']);
+  });
   it('guarda en un solo lote lo que otras solicitudes dejaron en la cola', () => {
     const evento = crearEvento();
     // Aparta en la cola lo que cada solicitud envía, como si todas llegaran antes de que alguna escribiera.

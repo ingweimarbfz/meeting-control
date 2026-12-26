@@ -118,7 +118,7 @@ function guardarLote(propia, cache) {
   [propia].concat(ajenas).forEach((solicitud) => {
     respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolver(solicitud, filas));
   });
-  agregarFilas('Asistentes', filas.slice(guardadas), guardadas);
+  agregarFilas('Asistentes', filas.slice(guardadas));
   // Nadie recibe una confirmación antes de que su registro esté en la hoja.
   SpreadsheetApp.flush();
   cache.putAll(respuestas, SEGUNDOS_EN_COLA);

@@ -1,3 +1,5 @@
+const FILAS_RESERVADAS = 10000;
+
 /**
  * Ejecuta esta función una vez desde el editor de Apps Script. Crea la hoja de
  * cálculo en tu Drive y te deja como administrador.
@@ -29,6 +31,8 @@ function instalar() {
     nueva.setFrozenRows(1);
   });
 
+  reservarFilas(libro.getSheetByName('Asistentes'));
+
   if (leerFilas('Administradores').length === 0) {
     agregarFila('Administradores', { correo: Session.getEffectiveUser().getEmail(), activo: 'si' });
   }
@@ -39,6 +43,12 @@ function instalar() {
   if (!propiedades.getProperty('GOOGLE_CLIENT_ID')) {
     console.log('Falta agregar la propiedad GOOGLE_CLIENT_ID en la configuración del proyecto.');
   }
+}
+
+/** Deja espacio para muchos registros, así la hoja no tiene que crecer en medio de un evento. */
+function reservarFilas(destino) {
+  const faltan = FILAS_RESERVADAS - destino.getMaxRows();
+  if (faltan > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan);
 }
 
 function agregarColumnas(destino, columnas) {
@@ -55,7 +65,7 @@ function agregarColumnas(destino, columnas) {
 /** Cambia el color inicial de las primeras versiones, si nadie eligió otro. */
 function estrenarColores() {
   const anterior = '#0B6068';
-  leerFilas('Configuracion').forEach((fila, i) => {
+  leerConVacias('Configuracion').forEach((fila, i) => {
     if (['colorPrincipal', 'colorBotones'].includes(fila.clave) && String(fila.valor).toUpperCase() === anterior) {
       hoja('Configuracion').getRange(i + 2, 2, 1, 1).setValues([[CONFIGURACION_INICIAL[fila.clave]]]);
     }

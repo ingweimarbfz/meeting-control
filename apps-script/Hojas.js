@@ -32,8 +32,13 @@ function hoja(nombre) {
   return libro.getSheetByName(nombre);
 }
 
-/** Devuelve las filas como objetos { columna: valor }. */
+/** Devuelve las filas con datos como objetos { columna: valor }. */
 function leerFilas(nombre) {
+  return leerConVacias(nombre).filter((fila) => Object.values(fila).some((valor) => valor !== ''));
+}
+
+/** Incluye las filas vacías, para que la posición corresponda al número de fila de la hoja. */
+function leerConVacias(nombre) {
   const [columnas, ...filas] = hoja(nombre).getDataRange().getValues();
   return filas.map((fila) =>
     Object.fromEntries(
@@ -52,16 +57,16 @@ function celdaSegura(valor) {
 
 /** Agrega un objeto como fila. Úsala con el turno de `conBloqueo`: dos escrituras a la vez se pisan. */
 function agregarFila(nombre, datos) {
-  agregarFilas(nombre, [datos], hoja(nombre).getLastRow() - 1);
+  agregarFilas(nombre, [datos]);
 }
 
-/** `existentes` es cuántas filas hay sin contar el encabezado. */
-function agregarFilas(nombre, lista, existentes) {
+function agregarFilas(nombre, lista) {
   if (!lista.length) return;
   const destino = hoja(nombre);
-  const faltan = existentes + 1 + lista.length - destino.getMaxRows();
+  const ultima = destino.getLastRow();
+  const faltan = ultima + lista.length - destino.getMaxRows();
   if (faltan > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan + 500);
-  escribirFilas(destino, existentes + 2, HOJAS[nombre], lista);
+  escribirFilas(destino, ultima + 1, HOJAS[nombre], lista);
 }
 
 function reemplazarFila(nombre, id, datos) {
@@ -81,7 +86,7 @@ function escribirFilas(destino, numero, columnas, lista) {
 }
 
 function numeroDeFila(nombre, id) {
-  const posicion = leerFilas(nombre).findIndex((fila) => fila.id === id);
+  const posicion = leerConVacias(nombre).findIndex((fila) => fila.id === id);
   if (!id || posicion < 0) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
   return posicion + 2;
 }
