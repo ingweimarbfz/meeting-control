@@ -1,0 +1,107 @@
+// Ejecuta el servidor real de apps-script/ sobre sustitutos en memoria de los
+// servicios de Google, para probarlo sin una cuenta.
+import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+export const CLIENTE = 'cliente-de-prueba.apps.googleusercontent.com';
+export const DUENO = 'duena@gmail.com';
+
+const conSigno = (datos: Buffer) => [...datos].map((b) => (b > 127 ? b - 256 : b));
+const llaves = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const llavesAjenas = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwks = JSON.stringify({ keys: [{ ...llaves.publicKey.export({ format: 'jwk' }), kid: 'k1' }] });
+
+class Hoja {
+  filas: unknown[][] = [];
+  constructor(public nombre: string) {}
+  getMaxRows() { return 1000; }
+  setFrozenRows() {}
+  appendRow(fila: unknown[]) { this.filas.push(fila); }
+  getDataRange() { return { getValues: () => this.filas.map((f) => [...f]) }; }
+  getRange(fila: number, columna: number) {
+    const rango = {
+      setNumberFormat: () => rango,
+      setFontWeight: () => rango,
+      setValues: (valores: unknown[][]) => {
+        valores.forEach((v, i) => {
+          const destino = (this.filas[fila - 1 + i] ??= []);
+          v.forEach((celda, j) => { destino[columna - 1 + j] = celda; });
+        });
+        return rango;
+      },
+    };
+    return rango;
+  }
+}
+
+export function crearServidor() {
+  const propiedades = new Map<string, string>([['GOOGLE_CLIENT_ID', CLIENTE]]);
+  const cache = new Map<string, string>();
+  const hojas = new Map<string, Hoja>();
+  const estado = { consultasDeLlaves: 0 };
+  const libro = {
+    getId: () => 'libro',
+    getUrl: () => 'https://docs.google.com/spreadsheets/d/libro',
+    getSheetByName: (n: string) => hojas.get(n) ?? null,
+    insertSheet: (n: string) => { const h = new Hoja(n); hojas.set(n, h); return h; },
+  };
+  const contexto = vm.createContext({
+    console: { log() {}, error() {} },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (k: string) => propiedades.get(k) ?? null,
+      setProperty: (k: string, v: string) => propiedades.set(k, v),
+    }) },
+    CacheService: { getScriptCache: () => ({
+      get: (k: string) => cache.get(k) ?? null,
+      put: (k: string, v: string) => cache.set(k, v),
+      remove: (k: string) => cache.delete(k),
+    }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
+    Session: { getEffectiveUser: () => ({ getEmail: () => DUENO }) },
+    UrlFetchApp: { fetch: () => { estado.consultasDeLlaves++; return { getContentText: () => jwks }; } },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (_a: string, texto: string) => conSigno(createHash('sha256').update(texto).digest()),
+      base64DecodeWebSafe: (texto: string) => conSigno(Buffer.from(texto, 'base64url')),
+      newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8') }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'json' },
+      createTextOutput: (texto: string) => ({ texto, setMimeType() { return this; } }),
+    },
+  });
+  for (const archivo of readdirSync('apps-script').filter((a) => a.endsWith('.js')).sort()) {
+    vm.runInContext(readFileSync(`apps-script/${archivo}`, 'utf8'), contexto, { filename: archivo });
+  }
+  const servidor = contexto as unknown as {
+    instalar(): void;
+    doPost(e: { postData: { contents: string } }): { texto: string };
+  };
+  servidor.instalar();
+  const recibir = (cuerpo: string) => servidor.doPost({ postData: { contents: cuerpo } }).texto;
+  return {
+    estado,
+    hojas,
+    instalar: servidor.instalar,
+    recibir,
+    pedir: (accion: string, datos?: unknown, token?: string) =>
+      JSON.parse(recibir(JSON.stringify({ accion, datos, token }))),
+  };
+}
+
+export function crearToken(cambios: Record<string, unknown> = {}, opciones: { kid?: string; alg?: string; ajena?: boolean } = {}) {
+  const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const mensaje = `${b64({ alg: opciones.alg ?? 'RS256', kid: opciones.kid ?? 'k1' })}.${b64({
+    iss: 'https://accounts.google.com',
+    aud: CLIENTE,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    email: DUENO,
+    email_verified: true,
+    name: 'Dueña Ñandú',
+    ...cambios,
+  })}`;
+  const llave = (opciones.ajena ? llavesAjenas : llaves).privateKey;
+  return `${mensaje}.${createSign('RSA-SHA256').update(mensaje).sign(llave).toString('base64url')}`;
+}
