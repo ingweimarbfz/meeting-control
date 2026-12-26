@@ -50,26 +50,34 @@ function celdaSegura(valor) {
   return typeof valor === 'string' && /^\s*[=+\-@]/.test(valor) ? ' ' + valor.trim() : valor;
 }
 
-/** Agrega un objeto como fila. Todo se guarda como texto para conservar ceros y signos. */
+/** Agrega un objeto como fila. Úsala con el turno de `conBloqueo`: dos escrituras a la vez se pisan. */
 function agregarFila(nombre, datos) {
-  // El apóstrofo inicial le indica a la hoja que es texto; no queda guardado en la celda.
-  hoja(nombre).appendRow(valoresDeFila(HOJAS[nombre], datos).map((valor) => valor && "'" + valor));
+  agregarFilas(nombre, [datos], hoja(nombre).getLastRow() - 1);
+}
+
+/** `existentes` es cuántas filas hay sin contar el encabezado. */
+function agregarFilas(nombre, lista, existentes) {
+  if (!lista.length) return;
+  const destino = hoja(nombre);
+  const faltan = existentes + 1 + lista.length - destino.getMaxRows();
+  if (faltan > 0) destino.insertRowsAfter(destino.getMaxRows(), faltan + 500);
+  escribirFilas(destino, existentes + 2, HOJAS[nombre], lista);
 }
 
 function reemplazarFila(nombre, id, datos) {
-  escribirFila(hoja(nombre), numeroDeFila(nombre, id), HOJAS[nombre], datos);
+  escribirFilas(hoja(nombre), numeroDeFila(nombre, id), HOJAS[nombre], [datos]);
 }
 
 function eliminarFila(nombre, id) {
   hoja(nombre).deleteRow(numeroDeFila(nombre, id));
 }
 
-function escribirFila(destino, numero, columnas, datos) {
-  destino.getRange(numero, 1, 1, columnas.length).setNumberFormat('@').setValues([valoresDeFila(columnas, datos)]);
-}
-
-function valoresDeFila(columnas, datos) {
-  return columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])));
+/** Todo se guarda como texto para conservar ceros y signos. */
+function escribirFilas(destino, numero, columnas, lista) {
+  const valores = lista.map((datos) =>
+    columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])))
+  );
+  destino.getRange(numero, 1, valores.length, columnas.length).setNumberFormat('@').setValues(valores);
 }
 
 function numeroDeFila(nombre, id) {

@@ -16,11 +16,9 @@ class Hoja {
   filas: unknown[][] = [];
   constructor(public nombre: string) {}
   getName() { return this.nombre; }
-  getMaxRows() { return 1; }
+  getMaxRows() { return 1000; }
   getLastRow() { return this.filas.length; }
   clear() { this.filas = []; }
-  // Como en Google, un apóstrofo inicial marca el valor como texto y no se guarda.
-  appendRow(valores: string[]) { this.filas.push(valores.map((v) => v.replace(/^'/, ''))); }
   deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}
   getDataRange() { return { getValues: () => this.filas.map((f) => [...f]) }; }
@@ -61,6 +59,9 @@ export function crearServidor() {
       get: (k: string) => cache.get(k) ?? null,
       put: (k: string, v: string) => cache.set(k, v),
       remove: (k: string) => cache.delete(k),
+      getAll: (claves: string[]) => Object.fromEntries(claves.filter((k) => cache.has(k)).map((k) => [k, cache.get(k)!])),
+      putAll: (valores: Record<string, string>) => Object.entries(valores).forEach(([k, v]) => cache.set(k, v)),
+      removeAll: (claves: string[]) => claves.forEach((k) => cache.delete(k)),
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
@@ -83,7 +84,6 @@ export function crearServidor() {
   }
   const servidor = contexto as unknown as {
     instalar(): void;
-    retirarFila(id: string, conservar: number): void;
     doPost(e: { postData: { contents: string } }): { texto: string };
   };
   servidor.instalar();
@@ -92,7 +92,7 @@ export function crearServidor() {
     estado,
     hojas,
     instalar: servidor.instalar,
-    retirarFila: servidor.retirarFila,
+    cache,
     recibir,
     pedir: (accion: string, datos?: unknown, token?: string) =>
       JSON.parse(recibir(JSON.stringify({ accion, datos, token }))),

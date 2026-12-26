@@ -201,36 +201,35 @@ describe('registro de asistencia', () => {
     expect(servidor.pedir('asistencia.registrar', envio)).toEqual(primera);
     expect(listar(evento.id)).toHaveLength(1);
   });
-  it('si dos personas se cruzan al guardar, queda solo la primera', () => {
+  it('guarda en un solo lote lo que otras solicitudes dejaron en la cola', () => {
     const evento = crearEvento();
-    const hoja = servidor.hojas.get('Asistentes')!;
-    const agregar = hoja.appendRow.bind(hoja);
-    // Otra solicitud guarda justo entre la comprobación y la escritura de esta.
-    const cruzar = (cambios: Record<string, string>) => {
-      hoja.appendRow = (valores) => {
-        const otra = [...valores];
-        Object.entries(cambios).forEach(([columna, valor]) => { otra[hoja.filas[0].indexOf(columna)] = valor; });
-        agregar(otra);
-        agregar(valores);
-      };
+    // Aparta en la cola lo que cada solicitud envía, como si todas llegaran antes de que alguna escribiera.
+    const encolar = (cambios: object) => {
+      const guardar = servidor.cache.set.bind(servidor.cache);
+      let puesto: [string, string] | undefined;
+      servidor.cache.set = (clave, valor) => { if (clave.startsWith('cola_')) puesto = [clave, valor]; return guardar(clave, valor); };
+      const respuesta = registrar(evento.codigo, cambios);
+      servidor.cache.set = guardar;
+      return { puesto: puesto!, respuesta };
     };
-    cruzar({ id: randomUUID(), nombre: 'Primera' });
-    expect(codigoDe(registrar(evento.codigo))).toBe('ya_registrado');
-    expect(listar(evento.id).map((a: { nombre: string }) => a.nombre)).toEqual(['Primera']);
+    const cola = [{ documento: '1111' }, { documento: '1111', nombre: 'Repetida' }, { documento: '2222' }].map((cambios) => encolar(cambios).puesto[1]);
+    const hoja = servidor.hojas.get('Asistentes')!;
+    hoja.filas.splice(1);
+    servidor.cache.clear();
+    cola.forEach((valor, i) => servidor.cache.set(`cola_${i}`, valor));
 
-    // El mismo envío llega dos veces a la vez: los dos reciben el mismo número.
-    cruzar({});
-    const doble = persona(evento.codigo, { documento: '2222' });
-    expect(servidor.pedir('asistencia.registrar', doble).datos.numero).toBe(2);
-    expect(listar(evento.id)).toHaveLength(2);
-    // La otra solicitud también ve la repetición, pero cuando va a borrar ya queda una sola.
-    servidor.retirarFila(doble.id, 1);
-    expect(listar(evento.id)).toHaveLength(2);
-
-    servidor.pedir('configuracion.guardar', { ...valida, maximoPorCelular: 1 }, crearToken());
-    cruzar({ id: randomUUID(), documento: '3333' });
-    expect(codigoDe(registrar(evento.codigo, { documento: '4444', equipoId: 'nuevo' }))).toBe('limite_equipo');
-    expect(listar(evento.id)).toHaveLength(3);
+    expect(registrar(evento.codigo, { documento: '3333' }).datos.numero).toBe(1);
+    expect(listar(evento.id).map((a: { documento: string }) => a.documento)).toEqual(['3333', '1111', '2222']);
+    const respuestas = cola.map((valor) => JSON.parse(servidor.cache.get(`respuesta_${JSON.parse(valor).turno}`)!));
+    expect(respuestas.map((r) => r.recibo?.numero ?? r.error.codigo)).toEqual([2, 'ya_registrado', 3]);
+    expect([...servidor.cache.keys()].filter((clave) => clave.startsWith('cola_'))).toEqual([]);
+  });
+  it('guarda el registro aunque la cola lo pierda', () => {
+    const evento = crearEvento();
+    const guardar = servidor.cache.set.bind(servidor.cache);
+    servidor.cache.set = (clave, valor) => (clave.startsWith('cola_') ? servidor.cache : guardar(clave, valor));
+    expect(registrar(evento.codigo).datos.numero).toBe(1);
+    expect(listar(evento.id)).toHaveLength(1);
   });
   it.each([
     ['fuera del radio', { latitud: 4.61 }, 'fuera_del_lugar'],

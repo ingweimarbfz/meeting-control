@@ -58,69 +58,83 @@ function agregarAsistente(datos, admin) {
   );
 }
 
+// Puestos de la cola en la caché. Apps Script atiende como máximo 30 solicitudes a la vez.
+const PUESTOS = Array.from({ length: 80 }, (_valor, i) => 'cola_' + i);
+const SEGUNDOS_EN_COLA = 60;
+
 /**
- * Guarda sin turnos para que muchas personas se registren a la vez: agrega la
- * fila (Google garantiza que dos no se pisan) y después comprueba si alguien se
- * adelantó con el mismo documento. Si pasó, retira la fila propia.
+ * Guarda por lotes para que muchas personas se registren a la vez. Cada solicitud
+ * deja su registro en la cola; la que obtiene el turno escribe todo lo que haya y
+ * las demás recogen su respuesta. Escribir sin turnos pierde filas.
+ *
+ * La cola solo ahorra tiempo: si un puesto se pierde o se pisa, su solicitud no
+ * encuentra respuesta y guarda el registro ella misma al obtener el turno.
  * `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite.
  */
 function guardarAsistente(evento, asistente, maximo) {
-  const delEvento = () => leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id);
-  const existente = reciboSiExiste(delEvento(), asistente, maximo);
-  if (existente) return existente;
+  const cache = CacheService.getScriptCache();
+  const propia = { turno: Utilities.getUuid(), maximo: maximo || 0, asistente: Object.assign(asistente, { evento_id: evento.id }) };
+  cache.put(PUESTOS[Math.floor(Math.random() * PUESTOS.length)], JSON.stringify(propia), SEGUNDOS_EN_COLA);
 
-  const hora = new Date().toISOString();
-  agregarFila(
-    'Asistentes',
-    Object.assign(asistente, { evento_id: evento.id, hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora })
-  );
-  SpreadsheetApp.flush();
-
-  const filas = delEvento();
-  const posicion = filas.map((fila) => fila.id).lastIndexOf(asistente.id);
-  const previas = filas.slice(0, posicion);
-  try {
-    const repetido = reciboSiExiste(previas, asistente, maximo);
-    if (repetido) retirarFila(asistente.id, 1);
-    return repetido || recibo(posicion + 1, hora, previas, asistente, maximo, 1);
-  } catch (error) {
-    retirarFila(asistente.id, 0);
-    throw error;
+  const bloqueo = LockService.getScriptLock();
+  const limite = Date.now() + 20000;
+  while (Date.now() < limite) {
+    const guardada = cache.get('respuesta_' + propia.turno);
+    if (guardada) return abrirRespuesta(JSON.parse(guardada));
+    if (!bloqueo.tryLock(500)) continue;
+    try {
+      // Pudo guardarla otra solicitud mientras esta esperaba.
+      const reciente = cache.get('respuesta_' + propia.turno);
+      return abrirRespuesta(reciente ? JSON.parse(reciente) : guardarLote(propia, cache));
+    } finally {
+      bloqueo.releaseLock();
+    }
   }
+  throw errorApi('ocupado', 'Hay muchas solicitudes en este momento. Intenta de nuevo.');
 }
 
-/** Falla si la persona ya está o el equipo llegó al límite. El mismo envío repetido devuelve su recibo. */
-function reciboSiExiste(filas, asistente, maximo) {
-  // El celular reintenta si no recibió respuesta.
-  const repetido = filas.findIndex((fila) => fila.id === asistente.id);
-  if (repetido >= 0) return recibo(repetido + 1, filas[repetido].hora_servidor, filas, asistente, maximo, 0);
-  if (filas.some((fila) => String(fila.documento) === asistente.documento)) {
-    throw errorApi('ya_registrado', 'Este número de documento ya está registrado en el evento.');
-  }
-  if (maximo && contarDelEquipo(filas, asistente) >= maximo) {
-    throw errorApi('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
-  }
-  return null;
+function abrirRespuesta(respuesta) {
+  if (respuesta.error) throw errorApi(respuesta.error.codigo, respuesta.error.mensaje);
+  return respuesta.recibo;
 }
 
-function recibo(numero, hora, filas, asistente, maximo, nuevos) {
-  const hechos = contarDelEquipo(filas, asistente) + nuevos;
-  return { numero, hora, restantes: maximo ? Math.max(0, maximo - hechos) : null };
-}
-
-function contarDelEquipo(filas, asistente) {
-  return filas.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
-}
-
-/**
- * Quita la última fila con ese id. Un envío que llega dos veces a la vez conserva una:
- * las dos solicitudes ven la repetición, pero solo la primera en llegar aquí borra.
- */
-function retirarFila(id, conservar) {
-  conBloqueo(() => {
-    const ids = leerFilas('Asistentes').map((fila) => fila.id);
-    if (ids.filter((otro) => otro === id).length > conservar) hoja('Asistentes').deleteRow(ids.lastIndexOf(id) + 2);
+/** Necesita el turno. Devuelve la respuesta de la solicitud propia y deja en la caché las demás. */
+function guardarLote(propia, cache) {
+  const cola = cache.getAll(PUESTOS);
+  const ajenas = Object.values(cola).map((texto) => JSON.parse(texto)).filter((otra) => otra.turno !== propia.turno);
+  const filas = leerFilas('Asistentes');
+  const guardadas = filas.length;
+  const respuestas = {};
+  [propia].concat(ajenas).forEach((solicitud) => {
+    respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolver(solicitud, filas));
   });
+  agregarFilas('Asistentes', filas.slice(guardadas), guardadas);
+  // Nadie recibe una confirmación antes de que su registro esté en la hoja.
+  SpreadsheetApp.flush();
+  cache.putAll(respuestas, SEGUNDOS_EN_COLA);
+  cache.removeAll(Object.keys(cola));
+  return JSON.parse(respuestas['respuesta_' + propia.turno]);
+}
+
+/** Comprueba el registro contra las filas del evento y, si es nuevo, lo agrega a `filas`. */
+function resolver({ asistente, maximo }, filas) {
+  const delEvento = filas.filter((fila) => fila.evento_id === asistente.evento_id);
+  const hechos = delEvento.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
+  const recibo = (numero, hora, total) => ({ recibo: { numero, hora, restantes: maximo ? Math.max(0, maximo - total) : null } });
+  const rechazo = (codigo, mensaje) => ({ error: { codigo, mensaje } });
+
+  // El celular reintenta si no recibió respuesta: el mismo envío no se guarda dos veces.
+  const repetido = delEvento.findIndex((fila) => fila.id === asistente.id);
+  if (repetido >= 0) return recibo(repetido + 1, delEvento[repetido].hora_servidor, hechos);
+  if (delEvento.some((fila) => String(fila.documento) === asistente.documento)) {
+    return rechazo('ya_registrado', 'Este número de documento ya está registrado en el evento.');
+  }
+  if (maximo && hechos >= maximo) {
+    return rechazo('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
+  }
+  const hora = new Date().toISOString();
+  filas.push(Object.assign(asistente, { hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora }));
+  return recibo(delEvento.length + 1, hora, hechos + 1);
 }
 
 function exigirHorario(evento, ahora, momento) {
