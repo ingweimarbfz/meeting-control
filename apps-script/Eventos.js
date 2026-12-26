@@ -1,9 +1,18 @@
-/** Lo único que un asistente puede ver de un evento: nunca incluye quién se registró. */
-function verEventoPublico(codigo) {
+/** Un evento recibe registros solo entre su hora de inicio y la de cierre. */
+function buscarEventoPorCodigo(codigo) {
   const buscado = String(codigo || '').trim().toUpperCase();
-  const evento =
-    buscado && leerFilas('Eventos').find((fila) => String(fila.codigo).toUpperCase() === buscado);
+  const cache = CacheService.getScriptCache();
+  const guardado = buscado && cache.get('evento_' + buscado);
+  if (guardado) return JSON.parse(guardado);
+  const evento = buscado && leerFilas('Eventos').find((fila) => fila.codigo === buscado);
   if (!evento) throw errorApi('evento_no_existe', 'No encontramos este evento. Revisa el código QR.');
+  cache.put('evento_' + buscado, JSON.stringify(evento), 120);
+  return evento;
+}
+
+/** Nunca incluye quién se registró, el punto GPS ni el código que se dice en la reunión. */
+function verEventoPublico(codigo) {
+  const evento = buscarEventoPorCodigo(codigo);
   return {
     codigo: evento.codigo,
     nombre: evento.nombre,
@@ -11,9 +20,130 @@ function verEventoPublico(codigo) {
     direccion: evento.direccion,
     inicia: evento.inicia,
     termina: evento.termina,
-    abierto: evento.estado === 'abierto',
-    latitud: evento.latitud === '' ? null : Number(evento.latitud),
-    longitud: evento.longitud === '' ? null : Number(evento.longitud),
-    radioM: evento.radio_m === '' ? null : Number(evento.radio_m),
+    estado: estadoEvento(evento, Date.now()),
+    pideCodigo: Boolean(evento.codigo_dictado),
   };
+}
+
+function estadoEvento(evento, momento) {
+  if (momento < Date.parse(evento.inicia)) return 'programado';
+  return momento <= Date.parse(evento.termina) ? 'abierto' : 'cerrado';
+}
+
+function listarEventos() {
+  const totales = {};
+  leerFilas('Asistentes').forEach((fila) => {
+    totales[fila.evento_id] = (totales[fila.evento_id] || 0) + 1;
+  });
+  return leerFilas('Eventos')
+    .map((evento) => eventoParaPanel(evento, totales[evento.id] || 0))
+    .sort((a, b) => Date.parse(b.inicia) - Date.parse(a.inicia));
+}
+
+function eventoParaPanel(evento, asistentes) {
+  return {
+    id: evento.id,
+    codigo: evento.codigo,
+    nombre: evento.nombre,
+    tipo: evento.tipo,
+    lugar: evento.lugar,
+    direccion: evento.direccion,
+    inicia: evento.inicia,
+    termina: evento.termina,
+    latitud: Number(evento.latitud),
+    longitud: Number(evento.longitud),
+    radioM: Number(evento.radio_m),
+    codigoDictado: String(evento.codigo_dictado || ''),
+    estado: estadoEvento(evento, Date.now()),
+    asistentes,
+  };
+}
+
+function guardarEvento(datos, admin) {
+  const campos = validarEvento(datos);
+  return conBloqueo(() => {
+    const eventos = leerFilas('Eventos');
+    let evento;
+    if (datos.id) {
+      const actual = eventos.find((fila) => fila.id === datos.id);
+      evento = Object.assign({}, actual, campos);
+      reemplazarFila('Eventos', datos.id, evento);
+      CacheService.getScriptCache().remove('evento_' + evento.codigo);
+    } else {
+      evento = Object.assign(campos, {
+        id: Utilities.getUuid(),
+        codigo: codigoNuevo(eventos.map((fila) => fila.codigo)),
+        creado_por: admin.correo,
+        creado_en: new Date().toISOString(),
+      });
+      agregarFila('Eventos', evento);
+    }
+    const asistentes = leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id).length;
+    return eventoParaPanel(evento, asistentes);
+  });
+}
+
+/** Cierra el registro ahora. Para reabrirlo se edita la hora de cierre. */
+function cerrarEvento(id) {
+  return conBloqueo(() => {
+    const evento = leerFilas('Eventos').find((fila) => fila.id === id);
+    if (!evento) throw errorApi('no_existe', 'Ese evento ya no existe. Recarga la página.');
+    if (estadoEvento(evento, Date.now()) !== 'abierto') {
+      throw errorApi('datos_invalidos', 'El registro de este evento no está abierto.');
+    }
+    evento.termina = new Date().toISOString();
+    reemplazarFila('Eventos', id, evento);
+    CacheService.getScriptCache().remove('evento_' + evento.codigo);
+    const asistentes = leerFilas('Asistentes').filter((fila) => fila.evento_id === id).length;
+    return eventoParaPanel(evento, asistentes);
+  });
+}
+
+function validarEvento(datos) {
+  const invalido = (mensaje) => errorApi('datos_invalidos', mensaje);
+  const evento = {
+    nombre: textoCorto(datos.nombre, 100),
+    tipo: textoCorto(datos.tipo, 60),
+    lugar: textoCorto(datos.lugar, 100),
+    direccion: textoCorto(datos.direccion, 150),
+    inicia: textoCorto(datos.inicia, 40),
+    termina: textoCorto(datos.termina, 40),
+    latitud: datos.latitud,
+    longitud: datos.longitud,
+    radio_m: datos.radioM,
+    codigo_dictado: textoCorto(datos.codigoDictado, 10),
+  };
+  if (!evento.nombre) throw invalido('Escribe el nombre del evento.');
+  if (!evento.lugar) throw invalido('Escribe el lugar del evento.');
+  if (!(Date.parse(evento.inicia) < Date.parse(evento.termina))) {
+    throw invalido('La hora de cierre debe ser posterior a la de inicio.');
+  }
+  if (!coordenadaValida(evento.latitud, 90) || !coordenadaValida(evento.longitud, 180)) {
+    throw invalido('Indica el punto del evento.');
+  }
+  if (!(typeof evento.radio_m === 'number' && evento.radio_m >= 50 && evento.radio_m <= 2000)) {
+    throw invalido('El radio debe estar entre 50 y 2.000 metros.');
+  }
+  if (evento.codigo_dictado && !/^\d{4}$/.test(evento.codigo_dictado)) {
+    throw invalido('El código de la reunión debe tener 4 números.');
+  }
+  return evento;
+}
+
+function codigoNuevo(usados) {
+  // Sin letras ni números que se confundan al leerlos.
+  const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let codigo;
+  do {
+    codigo = Array.from({ length: 6 }, () => letras[Math.floor(Math.random() * letras.length)]).join('');
+  } while (usados.includes(codigo));
+  return codigo;
+}
+
+function textoCorto(valor, maximo) {
+  return String(valor == null ? '' : valor).trim().slice(0, maximo);
+}
+
+function coordenadaValida(valor, limite) {
+  return typeof valor === 'number' && Math.abs(valor) <= limite;
 }

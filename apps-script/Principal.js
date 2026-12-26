@@ -7,7 +7,15 @@
 const ACCIONES = {
   'configuracion.ver': { publica: true, ejecutar: () => verConfiguracion() },
   'evento.ver': { publica: true, ejecutar: (datos) => verEventoPublico(datos.codigo) },
+  'asistencia.registrar': { publica: true, ejecutar: (datos) => registrarAsistencia(datos) },
   'sesion.ver': { ejecutar: (_datos, admin) => admin },
+  'panel.ver': { ejecutar: (datos) => verPanel(datos) },
+  'eventos.listar': { ejecutar: () => listarEventos() },
+  'eventos.guardar': { ejecutar: (datos, admin) => guardarEvento(datos, admin) },
+  'eventos.cerrar': { ejecutar: (datos) => cerrarEvento(datos.id) },
+  'asistentes.listar': { ejecutar: (datos) => listarAsistentes(datos.eventoId) },
+  'asistentes.agregar': { ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
+  'asistentes.eliminar': { ejecutar: (datos) => eliminarAsistente(datos.id) },
   'configuracion.guardar': { ejecutar: (datos) => guardarConfiguracion(datos) },
 };
 

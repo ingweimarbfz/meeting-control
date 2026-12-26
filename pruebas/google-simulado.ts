@@ -1,6 +1,6 @@
 // Ejecuta el servidor real de apps-script/ sobre sustitutos en memoria de los
 // servicios de Google, para probarlo sin una cuenta.
-import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
+import { createHash, createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -16,8 +16,10 @@ class Hoja {
   filas: unknown[][] = [];
   constructor(public nombre: string) {}
   getMaxRows() { return 1000; }
+  getLastRow() { return this.filas.length; }
+  clear() { this.filas = []; }
+  deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}
-  appendRow(fila: unknown[]) { this.filas.push(fila); }
   getDataRange() { return { getValues: () => this.filas.map((f) => [...f]) }; }
   getRange(fila: number, columna: number) {
     const rango = {
@@ -65,6 +67,7 @@ export function crearServidor() {
       DigestAlgorithm: { SHA_256: 'sha256' },
       computeDigest: (_a: string, texto: string) => conSigno(createHash('sha256').update(texto).digest()),
       base64DecodeWebSafe: (texto: string) => conSigno(Buffer.from(texto, 'base64url')),
+      getUuid: () => randomUUID(),
       newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8') }),
     },
     ContentService: {
