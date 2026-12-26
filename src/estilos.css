@@ -249,6 +249,7 @@ input[type='color'] { padding: 4px; }
 .pulso { width: 10px; height: 10px; border-radius: 50%; background: currentcolor; animation: pulso 1.8s ease-in-out infinite; }
 @keyframes pulso { 50% { opacity: 0.3; } }
 .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; }
+.cifras:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .cifras > div { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; }
 .cifras dt { display: flex; align-items: center; justify-content: space-between; color: var(--suave); font-size: 13px; font-weight: 500; }
 .cifras dd:not(.cifra-pie) { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
@@ -399,7 +400,7 @@ input[type='color'] { padding: 4px; }
 @media (max-width: 760px) {
   .tablero { grid-template-columns: minmax(0, 1fr); }
   .doble { grid-column: auto; }
-  .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cifras, .cifras:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .cifras > div { padding: 14px; }
   .cifras .cuadro { display: none; }
   .superior-correo { display: none; }
