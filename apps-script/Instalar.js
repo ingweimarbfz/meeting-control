@@ -31,7 +31,7 @@ function instalar() {
     nueva.setFrozenRows(1);
   });
 
-  reservarFilas(libro.getSheetByName('Asistentes'));
+  ['Asistentes', 'Personas'].forEach((nombre) => reservarFilas(libro.getSheetByName(nombre)));
 
   if (leerFilas('Administradores').length === 0) {
     agregarFila('Administradores', { correo: Session.getEffectiveUser().getEmail(), activo: 'si' });

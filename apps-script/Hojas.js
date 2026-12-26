@@ -14,6 +14,15 @@ const HOJAS = {
     'hora_dispositivo', 'hora_servidor', 'sin_conexion', 'equipo_id', 'registrado_por', 'mayor_de_edad',
     'autorizacion_version', 'autorizado_en',
   ],
+  Lideres: [
+    'id', 'correo', 'nombre', 'documento', 'celular', 'sector', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre',
+    'activo', 'creado_por', 'creado_en',
+  ],
+  Personas: [
+    'id', 'lider_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
+    'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'mayor_de_edad', 'autorizacion_version', 'autorizado_en',
+    'creado_en', 'actualizado_en',
+  ],
   Configuracion: ['clave', 'valor'],
   Administradores: ['correo', 'nombre', 'activo'],
 };

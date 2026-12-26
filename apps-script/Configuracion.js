@@ -8,14 +8,20 @@ const CONFIGURACION_INICIAL = {
   textoAutorizacion:
     'Autorizo el uso de mis datos y mi ubicación para registrar mi asistencia a este evento. ' +
     'Puedo consultar, corregir o eliminar mis datos escribiendo al correo de contacto.',
+  // Lo que acepta cada persona que un líder agrega a su listado.
+  textoListados:
+    'Autorizo que mis datos de contacto se guarden en el listado de mi líder para recibir información de la organización. ' +
+    'Puedo consultar, corregir o eliminar mis datos escribiendo al correo de contacto.',
   autorizacionVersion: 1,
   // 'abierto': cada quien se registra. 'mesa': solo registran los correos autorizados.
   modoRegistro: 'abierto',
   // Registros que puede hacer un mismo celular en cada evento. 0 es sin límite.
   maximoPorCelular: 0,
   correosMesa: '',
+  // Sectores que puede elegir un líder. Vacío: cada líder escribe el suyo.
+  sectores: '',
 };
-const CLAVES_PRIVADAS = ['correosMesa'];
+const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
 const CACHE_CONFIGURACION = 'configuracion';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
@@ -52,7 +58,7 @@ function guardarConfiguracion(datos) {
     const actual = leerConfiguracion();
     // Cada registro guardará qué versión del texto aceptó la persona.
     nueva.autorizacionVersion =
-      actual.autorizacionVersion + (nueva.textoAutorizacion === actual.textoAutorizacion ? 0 : 1);
+      actual.autorizacionVersion + (['textoAutorizacion', 'textoListados'].every((clave) => nueva[clave] === actual[clave]) ? 0 : 1);
     const filas = Object.keys(CONFIGURACION_INICIAL).map((clave) => [clave, celdaSegura(String(nueva[clave]))]);
     hoja('Configuracion').getRange(2, 1, filas.length, 2).setValues(filas);
     CacheService.getScriptCache().remove(CACHE_CONFIGURACION);
@@ -70,9 +76,12 @@ function validarConfiguracion(datos) {
     colorPrincipal: texto('colorPrincipal', 7),
     colorBotones: texto('colorBotones', 7),
     textoAutorizacion: texto('textoAutorizacion', 4000),
+    // Una web anterior no envía este texto: conserva el inicial.
+    textoListados: texto('textoListados', 4000) || CONFIGURACION_INICIAL.textoListados,
     modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',
     maximoPorCelular: Number(datos.maximoPorCelular),
     correosMesa: texto('correosMesa', 1000).toLowerCase().split(/[\s,;]+/).filter(Boolean).join(', '),
+    sectores: [...new Set(texto('sectores', 2000).split(/[\n,;]+/).map((sector) => sector.trim().slice(0, 80)).filter(Boolean))].join(', '),
   };
   if (!configuracion.nombre) throw invalida('Escribe el nombre visible.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuracion.correoDatos)) {
@@ -97,6 +106,10 @@ function validarConfiguracion(datos) {
     throw invalida('El logo debe ser una imagen PNG, JPG o WebP más liviana.');
   }
   return configuracion;
+}
+
+function listaDeSectores(configuracion) {
+  return configuracion.sectores.split(', ').filter(Boolean);
 }
 
 function correosDeMesa(configuracion) {
