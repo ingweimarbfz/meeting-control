@@ -5,7 +5,7 @@ import { api, type Configuracion, type DatosEvento, type EstadoEvento, type Even
 import { aCampo, deCampo, fechaLarga, fechaYHora, hora } from '../fechas';
 import { escribirPunto, leerPunto } from '../punto';
 import { pedirUbicacion } from '../ubicacion';
-import type { Acceso } from './Admin';
+import type { Acceso } from './Marco';
 import { Avatar } from './Avatar';
 import { Confirmar } from './Dialogo';
 import { Mapa } from './Mapa';

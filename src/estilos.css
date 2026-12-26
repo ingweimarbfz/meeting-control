@@ -91,6 +91,12 @@ svg { flex-shrink: 0; }
 .cargando { color: var(--suave); }
 .logo { max-width: 170px; max-height: 44px; object-fit: contain; }
 .logo-texto { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.marca-inicial { display: inline-flex; align-items: center; gap: 10px; text-align: left; }
+.logo-inicial { width: 38px; height: 38px; }
+.logo-acento { stroke: color-mix(in srgb, var(--serie-2) 62%, var(--principal-tinta)); }
+.ingreso .logo-inicial { width: 48px; height: 48px; }
+/* Sobre el degradado, el fondo del logo se confundiría con el de la página. */
+:is(.cabecera-evento, .afiche) .logo-inicial rect { fill: color-mix(in srgb, var(--principal-tinta) 16%, transparent); }
 .fila, .titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .titulo { justify-content: space-between; gap: 16px; }
 .titulo p { margin-top: 4px; color: var(--suave); }
@@ -243,6 +249,7 @@ input[type='color'] { padding: 4px; }
 .pulso { width: 10px; height: 10px; border-radius: 50%; background: currentcolor; animation: pulso 1.8s ease-in-out infinite; }
 @keyframes pulso { 50% { opacity: 0.3; } }
 .cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; }
+.cifras:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .cifras > div { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; }
 .cifras dt { display: flex; align-items: center; justify-content: space-between; color: var(--suave); font-size: 13px; font-weight: 500; }
 .cifras dd:not(.cifra-pie) { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
@@ -393,7 +400,7 @@ input[type='color'] { padding: 4px; }
 @media (max-width: 760px) {
   .tablero { grid-template-columns: minmax(0, 1fr); }
   .doble { grid-column: auto; }
-  .cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cifras, .cifras:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .cifras > div { padding: 14px; }
   .cifras .cuadro { display: none; }
   .superior-correo { display: none; }
@@ -408,6 +415,15 @@ input[type='color'] { padding: 4px; }
   .al-pie { margin-top: 0; }
   /* 16 px evita que el iPhone acerque la pantalla al tocar un campo. */
   input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea { font-size: 16px; }
+}
+@media screen and (max-width: 760px) {
+  /* En el celular cada fila se lee como una ficha, sin desplazarse de lado. */
+  .apilable table { min-width: 0; }
+  .apilable thead { position: absolute; clip-path: inset(50%); }
+  .apilable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; border-bottom: 1px solid var(--linea-2); }
+  .apilable tr > * { padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+  .apilable tr > td:not(.acciones) { grid-column: 1 / -1; }
+  .apilable tr > .acciones { grid-area: 1 / 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

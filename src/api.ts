@@ -7,6 +7,8 @@ export interface Configuracion {
   colorPrincipal: string;
   colorBotones: string;
   textoAutorizacion: string;
+  /** Lo que acepta cada persona que un líder agrega a su listado. */
+  textoListados: string;
   autorizacionVersion: number;
   modoRegistro: ModoRegistro;
   /** 0 es sin límite. */
@@ -16,6 +18,7 @@ export interface Configuracion {
 /** Incluye lo que solo puede ver un administrador. */
 export interface ConfiguracionCompleta extends Configuracion {
   correosMesa: string;
+  sectores: string;
 }
 
 export interface EventoPublico {
@@ -135,6 +138,63 @@ export interface Recibo {
   restantes: number | null;
 }
 
+export interface Territorio {
+  departamento: string;
+  ciudad: string;
+  zonaTipo: string;
+  zonaNombre: string;
+}
+
+export interface DatosLider extends Territorio {
+  nombre: string;
+  documento: string;
+  celular: string;
+  sector: string;
+}
+
+export interface Lider extends DatosLider {
+  id: string;
+  correo: string;
+  activo: boolean;
+  /** Ya tiene todos sus datos y puede agregar personas. */
+  completo: boolean;
+  personas: number;
+}
+
+export interface PerfilLider extends Omit<Lider, 'personas'> {
+  /** Vacío: el líder escribe su sector. */
+  sectores: string[];
+}
+
+/** Una persona del listado de un líder. */
+export interface Integrante extends Omit<Persona, 'mayorDeEdad' | 'autoriza' | 'autorizacionVersion'>, Territorio {
+  id: string;
+  liderId: string;
+  lider: string;
+  sector: string;
+  creadoEn: string;
+}
+
+export type DatosIntegrante = Persona & Territorio & { id?: string };
+
+export interface ResumenLideres {
+  lideres: { id: string; nombre: string; sector: string; ciudad: string; activo: boolean; completo: boolean; personas: number }[];
+  /** Filas en los listados; una persona repetida cuenta una vez por líder. */
+  registros: number;
+  personas: number;
+  repetidas: number;
+  asistieron: number;
+  altas: { dia: string; personas: number }[];
+  sectores: Record<string, number>;
+  departamentos: Record<string, number>;
+  ciudades: Record<string, number>;
+  zonas: Record<string, number>;
+  sexos: Record<string, number>;
+  conCelular: number;
+  conCorreo: number;
+  sinContacto: number;
+}
+
 export interface Administrador {
   correo: string;
   nombre: string;
@@ -176,6 +236,18 @@ export const api = {
   agregarAsistente: (eventoId: string, datos: Persona, token: string) =>
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
+  listarLideres: (token: string) => pedir<Lider[]>('lideres.listar', {}, token),
+  guardarLider: (datos: DatosLider & { id?: string; correo: string; activo: boolean }, token: string) => pedir<Lider>('lideres.guardar', datos, token),
+  eliminarLider: (id: string, token: string) => pedir<{ id: string }>('lideres.eliminar', { id }, token),
+  verLider: (token: string) => pedir<PerfilLider>('lider.ver', {}, token),
+  guardarPerfil: (datos: DatosLider, token: string) => pedir<PerfilLider>('lider.perfil', datos, token),
+  // `propio` usa las acciones del líder, que solo alcanzan su listado.
+  verResumenLideres: (propio: boolean, token: string) => pedir<ResumenLideres>(propio ? 'lider.panel' : 'lideres.panel', {}, token),
+  listarPersonas: (propio: boolean, token: string) => pedir<Integrante[]>(propio ? 'lider.personas' : 'personas.listar', {}, token),
+  guardarPersona: (propio: boolean, datos: DatosIntegrante, token: string) =>
+    pedir<Integrante>(propio ? 'lider.guardarPersona' : 'personas.guardar', datos, token),
+  eliminarPersona: (propio: boolean, id: string, token: string) =>
+    pedir<{ id: string }>(propio ? 'lider.eliminarPersona' : 'personas.eliminar', { id }, token),
   verConfiguracionCompleta: (token: string) => pedir<ConfiguracionCompleta>('configuracion.completa', {}, token),
   guardarConfiguracion: (datos: ConfiguracionCompleta, token: string) =>
     pedir<ConfiguracionCompleta>('configuracion.guardar', datos, token),

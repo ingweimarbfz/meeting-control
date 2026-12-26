@@ -1,10 +1,10 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { MdBusiness, MdDescription, MdHowToReg, MdPalette, MdUpload } from 'react-icons/md';
+import { MdBadge, MdBusiness, MdDescription, MdHowToReg, MdPalette, MdUpload } from 'react-icons/md';
 import { api, type Configuracion as DatosMarca, type ConfiguracionCompleta as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
-import type { Acceso } from './Admin';
-import { Marca } from './Marca';
+import type { Acceso } from './Marco';
+import { LogoInicial, Marca } from './Marca';
 
 const PALETAS = [
   ['Índigo y fucsia', '#4F46E5', '#DB2777'],
@@ -92,13 +92,26 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <input type="email" required maxLength={120} value={datos.correoDatos} onChange={(e) => cambiar({ correoDatos: e.target.value })} />
               </label>
               <div className="fila">
-                <div className="muestra-logo">{datos.logo ? <img src={datos.logo} alt="Logo actual" /> : 'Sin logo'}</div>
+                <div className="muestra-logo">{datos.logo ? <img src={datos.logo} alt="Logo actual" /> : <LogoInicial />}</div>
                 <label className="boton-claro">
                   <MdUpload />Subir logo
                   <input className="oculto" type="file" accept="image/png,image/jpeg,image/webp" onChange={elegirLogo} />
                 </label>
                 {datos.logo && <button type="button" className="boton-claro" onClick={() => cambiar({ logo: '' })}>Quitar</button>}
               </div>
+              {!datos.logo && <p className="nota">Mientras no subas un logo se usa el de Meeting Control, con los colores que elijas.</p>}
+            </section>
+
+            <section>
+              <h2><MdBadge />Líderes</h2>
+              <label>Sectores que puede elegir un líder
+                <textarea rows={3} maxLength={2000} placeholder="Comercio, Salud, Educación" value={datos.sectores} onChange={(e) => cambiar({ sectores: e.target.value })} />
+                <small>Sepáralos con comas. Si lo dejas vacío, cada líder escribe el suyo.</small>
+              </label>
+              <label>Autorización de las personas que agrega un líder
+                <textarea required rows={4} maxLength={4000} value={datos.textoListados} onChange={(e) => cambiar({ textoListados: e.target.value })} />
+                <small>Debe decir para qué se usarán los datos. El líder la lee a cada persona antes de agregarla.</small>
+              </label>
             </section>
 
             <section>
