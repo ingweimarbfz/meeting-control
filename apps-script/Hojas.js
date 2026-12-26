@@ -24,7 +24,7 @@ const HOJAS = {
     'creado_en', 'actualizado_en',
   ],
   Configuracion: ['clave', 'valor'],
-  Administradores: ['correo', 'nombre', 'activo'],
+  Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en'],
 };
 
 function propiedad(nombre) {

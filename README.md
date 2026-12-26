@@ -71,9 +71,13 @@ Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA de
 
 ## Administradores
 
-Se manejan en la pestaña **Administradores** de la hoja: correo, nombre y `si` en la columna `activo`. Escribe `no` para quitar el acceso; se aplica de inmediato. Deben ser cuentas de Gmail o de Google Workspace.
+En **Administradores** se agregan con su nombre y su correo de Gmail o de Google Workspace, y se les envía el enlace de ingreso (`#/admin`). Ven y cambian todo.
 
-Quien tenga acceso a la hoja también puede ver los datos: no la compartas con enlace.
+- Al desactivar o eliminar a alguien pierde el acceso de inmediato.
+- La cuenta dueña de la hoja no se puede quitar desde el panel, y nadie cambia su propio acceso.
+- Quien tenga acceso a la hoja también puede ver los datos: no la compartas con enlace.
+
+El ingreso es solo con Google porque GitHub [pide no enviar contraseñas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) desde sitios de Pages.
 
 ## Privacidad
 

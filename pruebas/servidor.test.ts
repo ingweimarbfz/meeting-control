@@ -21,7 +21,7 @@ const valida = {
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
     expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Configuracion', 'Administradores']);
-    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si']);
+    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
     const evento = crearEvento();
@@ -135,7 +135,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 
 describe('permisos', () => {
   it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar',
-    'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
+    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'personas.listar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -491,5 +491,34 @@ describe('líderes', () => {
     servidor.pedir('configuracion.guardar', { ...valida, sectores: 'Salud, Comercio\nSalud; ' }, crearToken());
     expect(servidor.pedir('lider.ver', {}, rosa()).datos.sectores).toEqual(['Salud', 'Comercio']);
     expect(servidor.pedir('configuracion.ver').datos).not.toHaveProperty('sectores');
+  });
+});
+
+describe('administradores', () => {
+  const guardar = (cambios = {}, token = crearToken()) => servidor.pedir('administradores.guardar', { nombre: 'Ana Gil', correo: 'Ana@gmail.com', ...cambios }, token);
+  const ana = () => crearToken({ email: 'ana@gmail.com' });
+
+  it('uno nuevo entra de inmediato y pierde el acceso al desactivarlo o eliminarlo', () => {
+    expect(guardar().datos).toEqual({ correo: 'ana@gmail.com', nombre: 'Ana Gil', activo: true, propietario: false });
+    expect(servidor.pedir('sesion.ver', {}, ana()).datos).toEqual({ correo: 'ana@gmail.com', nombre: 'Ana Gil' });
+    guardar({ anterior: 'ana@gmail.com', activo: false });
+    expect(codigoDe(servidor.pedir('sesion.ver', {}, ana()))).toBe('sin_permiso');
+    expect(servidor.pedir('administradores.eliminar', { correo: 'ana@gmail.com' }, crearToken()).ok).toBe(true);
+    expect(servidor.pedir('administradores.listar', {}, crearToken()).datos).toEqual([{ correo: DUENO, nombre: '', activo: true, propietario: true }]);
+  });
+  it('no repite correos ni acepta datos incompletos', () => {
+    guardar();
+    expect(codigoDe(guardar())).toBe('ya_registrado');
+    expect(codigoDe(guardar({ correo: 'sin-arroba' }))).toBe('datos_invalidos');
+    expect(codigoDe(guardar({ correo: 'otra@gmail.com', nombre: '' }))).toBe('datos_invalidos');
+    expect(codigoDe(guardar({ anterior: 'nadie@gmail.com', correo: 'otra@gmail.com' }))).toBe('no_existe');
+  });
+  it('nadie quita el acceso de la cuenta dueña ni el propio', () => {
+    guardar();
+    for (const correo of [DUENO, 'ana@gmail.com']) {
+      expect(codigoDe(servidor.pedir('administradores.eliminar', { correo }, ana()))).toBe('sin_permiso');
+      expect(codigoDe(guardar({ anterior: correo, correo, activo: false }, ana()))).toBe('sin_permiso');
+      expect(codigoDe(guardar({ anterior: correo, correo: 'otra@gmail.com' }, ana()))).toBe('sin_permiso');
+    }
   });
 });
