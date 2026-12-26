@@ -39,11 +39,22 @@ class Hoja {
   }
 }
 
+export interface Correo {
+  to: string;
+  name: string;
+  subject: string;
+  body: string;
+  htmlBody: string;
+  replyTo?: string;
+  inlineImages: { logo: { bytes: number[]; tipo: string } };
+}
+
 export function crearServidor() {
   const propiedades = new Map<string, string>([['GOOGLE_CLIENT_ID', CLIENTE]]);
   const cache = new Map<string, string>();
   const hojas = new Map<string, Hoja>();
-  const estado = { consultasDeLlaves: 0 };
+  const estado = { consultasDeLlaves: 0, cupoDeCorreos: 100, fallaElCorreo: false };
+  const correos: Correo[] = [];
   const libro = {
     getId: () => 'libro',
     getUrl: () => 'https://docs.google.com/spreadsheets/d/libro',
@@ -68,12 +79,20 @@ export function crearServidor() {
     SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
     Session: { getEffectiveUser: () => ({ getEmail: () => DUENO }) },
     UrlFetchApp: { fetch: () => { estado.consultasDeLlaves++; return { getContentText: () => jwks }; } },
+    MailApp: {
+      getRemainingDailyQuota: () => estado.cupoDeCorreos,
+      sendEmail: (correo: Correo) => {
+        if (estado.fallaElCorreo) throw new Error('Invalid email');
+        correos.push(correo);
+      },
+    },
     Utilities: {
+      base64Decode: (texto: string) => conSigno(Buffer.from(texto, 'base64')),
       DigestAlgorithm: { SHA_256: 'sha256' },
       computeDigest: (_a: string, texto: string) => conSigno(createHash('sha256').update(texto).digest()),
       base64DecodeWebSafe: (texto: string) => conSigno(Buffer.from(texto, 'base64url')),
       getUuid: () => randomUUID(),
-      newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('utf8') }),
+      newBlob: (bytes: number[], tipo?: string) => ({ bytes, tipo, getDataAsString: () => Buffer.from(bytes).toString('utf8') }),
     },
     ContentService: {
       MimeType: { JSON: 'json' },
@@ -91,6 +110,7 @@ export function crearServidor() {
   const recibir = (cuerpo: string) => servidor.doPost({ postData: { contents: cuerpo } }).texto;
   return {
     estado,
+    correos,
     hojas,
     instalar: servidor.instalar,
     cache,

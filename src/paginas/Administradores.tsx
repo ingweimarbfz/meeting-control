@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { MdContentCopy, MdDelete, MdEdit, MdPersonAdd } from 'react-icons/md';
-import { api, type CuentaAdministrador } from '../api';
+import { MdContentCopy, MdDelete, MdEdit, MdMailOutline, MdPersonAdd } from 'react-icons/md';
+import { api, SITIO, type CuentaAdministrador } from '../api';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
+import { AvisoInvitacion, CasillaInvitacion, useInvitacion } from './Invitacion';
 import type { Acceso } from './Marco';
 
 export function Administradores({ acceso, propio }: { acceso: Acceso; propio: string }) {
@@ -12,7 +13,8 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
   const [eliminando, setEliminando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
-  const enlace = `${window.location.origin}${window.location.pathname}#/admin`;
+  const { aviso, enviar } = useInvitacion(acceso);
+  const enlace = `${SITIO}#/admin`;
 
   useEffect(() => {
     api.listarAdministradores(acceso.token).then(setLista, (e) => setError(acceso.fallo(e)));
@@ -47,6 +49,7 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
+      <AvisoInvitacion aviso={aviso} />
       {!lista && !error && <p className="cargando">Cargando administradores…</p>}
       {lista && (
         <section className="tarjeta tabla">
@@ -64,6 +67,7 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
                     <td className="acciones">
                       {!fijo && (
                         <div>
+                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${nombre}`} disabled={!a.activo} onClick={() => enviar(nombre, () => api.invitarAdministrador(a.correo, acceso.token))}><MdMailOutline /></button>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${nombre}`} onClick={() => setEditando(a)}><MdEdit /></button>
                           <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>
                         </div>
@@ -81,10 +85,11 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
           admin={editando === 'nuevo' ? undefined : editando}
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
-          alGuardar={(guardado) => {
+          alGuardar={(guardado, invitar) => {
             const anterior = editando === 'nuevo' ? undefined : editando.correo;
             setLista((actual = []) => (anterior ? actual.map((otro) => (otro.correo === anterior ? guardado : otro)) : [...actual, guardado]));
             setEditando(undefined);
+            if (invitar) enviar(guardado.nombre, () => api.invitarAdministrador(guardado.correo, acceso.token));
           }}
         />
       )}
@@ -106,11 +111,12 @@ interface FormularioProps {
   admin?: CuentaAdministrador;
   acceso: Acceso;
   alCerrar: () => void;
-  alGuardar: (admin: CuentaAdministrador) => void;
+  alGuardar: (admin: CuentaAdministrador, invitar: boolean) => void;
 }
 
 function Formulario({ admin, acceso, alCerrar, alGuardar }: FormularioProps) {
   const [datos, setDatos] = useState({ nombre: admin?.nombre ?? '', correo: admin?.correo ?? '', activo: admin?.activo ?? true });
+  const [invitar, setInvitar] = useState(!admin);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -119,7 +125,7 @@ function Formulario({ admin, acceso, alCerrar, alGuardar }: FormularioProps) {
     setGuardando(true);
     setError('');
     try {
-      alGuardar(await api.guardarAdministrador({ ...datos, anterior: admin?.correo }, acceso.token));
+      alGuardar(await api.guardarAdministrador({ ...datos, anterior: admin?.correo }, acceso.token), invitar && datos.activo);
     } catch (e) {
       setError(acceso.fallo(e));
       setGuardando(false);
@@ -141,6 +147,7 @@ function Formulario({ admin, acceso, alCerrar, alGuardar }: FormularioProps) {
             <input type="checkbox" checked={datos.activo} onChange={(e) => setDatos({ ...datos, activo: e.target.checked })} />
             <span>Puede entrar al panel</span>
           </label>
+          {!admin && datos.activo && <CasillaInvitacion enviar={invitar} cambiar={setInvitar} />}
           <p role="alert" className="aviso error">{error}</p>
         </div>
         <footer>

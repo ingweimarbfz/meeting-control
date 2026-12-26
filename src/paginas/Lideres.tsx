@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { MdBadge, MdContacts, MdContentCopy, MdDelete, MdEdit, MdPersonAdd, MdSearch } from 'react-icons/md';
-import { api, type Lider } from '../api';
+import { MdBadge, MdContacts, MdContentCopy, MdDelete, MdEdit, MdMailOutline, MdPersonAdd, MdSearch } from 'react-icons/md';
+import { api, SITIO, type Lider } from '../api';
 import { normalizar } from '../texto';
 import { Avatar } from './Avatar';
 import { CamposLider } from './CamposLider';
 import { describirZona, TERRITORIO_VACIO } from './CamposTerritorio';
 import { Confirmar, Dialogo } from './Dialogo';
+import { AvisoInvitacion, CasillaInvitacion, useInvitacion } from './Invitacion';
 import type { Acceso } from './Marco';
 
 const VACIO = { nombre: '', correo: '', documento: '', celular: '', sector: '', activo: true, ...TERRITORIO_VACIO };
@@ -19,6 +20,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   const [eliminando, setEliminando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
+  const { aviso, enviar } = useInvitacion(acceso);
 
   useEffect(() => {
     const fallo = (e: unknown) => setError(acceso.fallo(e));
@@ -26,7 +28,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
     api.verConfiguracionCompleta(acceso.token).then((c) => setSectores(c.sectores.split(', ').filter(Boolean)), fallo);
   }, []);
 
-  const enlace = `${window.location.origin}${window.location.pathname}#/lider`;
+  const enlace = `${SITIO}#/lider`;
   const visibles = lideres?.filter((l) => normalizar(`${l.nombre} ${l.correo} ${l.documento} ${l.sector} ${l.ciudad}`).includes(normalizar(busqueda.trim())));
 
   const eliminar = async (lider: Lider) => {
@@ -61,6 +63,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
+      <AvisoInvitacion aviso={aviso} />
       {!lideres && !error && <p className="cargando">Cargando líderes…</p>}
       {lideres?.length === 0 && <section className="tarjeta vacio"><MdBadge /><p>Todavía no hay líderes. Crea el primero y envíale el enlace de ingreso.</p></section>}
       {visibles && lideres!.length > 0 && (
@@ -87,6 +90,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
                       <td className="acciones">
                         <div>
                           <a className="boton-icono" title="Ver su listado" aria-label={`Ver el listado de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>
+                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviar(l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${l.nombre}`} onClick={() => setEditando(l)}><MdEdit /></button>
                           {l.personas === 0 && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${l.nombre}`} onClick={() => setPorEliminar(l)}><MdDelete /></button>}
                         </div>
@@ -105,9 +109,10 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
           sectores={sectores}
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
-          alGuardar={(lider) => {
+          alGuardar={(lider, invitar) => {
             setLideres((lista = []) => [...lista.filter((otro) => otro.id !== lider.id), lider].sort((a, b) => a.nombre.localeCompare(b.nombre)));
             setEditando(undefined);
+            if (invitar) enviar(lider.nombre, () => api.invitarLider(lider.id, acceso.token));
           }}
         />
       )}
@@ -130,11 +135,12 @@ interface FormularioProps {
   sectores: string[];
   acceso: Acceso;
   alCerrar: () => void;
-  alGuardar: (lider: Lider) => void;
+  alGuardar: (lider: Lider, invitar: boolean) => void;
 }
 
 function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: FormularioProps) {
   const [datos, setDatos] = useState<typeof VACIO & { id?: string }>(lider ?? VACIO);
+  const [invitar, setInvitar] = useState(!lider);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -143,7 +149,7 @@ function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: Formulario
     setGuardando(true);
     setError('');
     try {
-      alGuardar(await api.guardarLider(datos, acceso.token));
+      alGuardar(await api.guardarLider(datos, acceso.token), invitar && datos.activo);
     } catch (e) {
       setError(acceso.fallo(e));
       setGuardando(false);
@@ -165,6 +171,7 @@ function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: Formulario
             <input type="checkbox" checked={datos.activo} onChange={(e) => setDatos({ ...datos, activo: e.target.checked })} />
             <span>Puede entrar y cambiar su listado</span>
           </label>
+          {!lider && datos.activo && <CasillaInvitacion enviar={invitar} cambiar={setInvitar} />}
           <p role="alert" className="aviso error">{error}</p>
         </div>
         <footer>

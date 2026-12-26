@@ -159,8 +159,9 @@ function textoCorto(valor, maximo) {
   return String(valor == null ? '' : valor).trim().slice(0, maximo);
 }
 
+/** Una sola dirección: MailApp enviaría a varias si llegaran separadas por comas. */
 function correoValido(correo) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+  return /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(correo);
 }
 
 function coordenadaValida(valor, limite) {
