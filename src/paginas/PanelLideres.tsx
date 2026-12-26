@@ -7,7 +7,7 @@ import type { Acceso } from './Marco';
 const filas = (totales: Record<string, number>) => Object.entries(totales).map(([nombre, valor]) => ({ nombre, valor }));
 const cantidad = (total: number, una: string, varias: string) => `${numero(total)} ${total === 1 ? una : varias}`;
 
-/** Con `propio`, un líder ve el resumen de su listado; sin él, un administrador ve el de todos. */
+/** Con `propio`, un líder ve el resumen de sus listas; sin él, un administrador ve el de todos. */
 export function PanelLideres({ acceso, propio = false }: { acceso: Acceso; propio?: boolean }) {
   const [resumen, setResumen] = useState<ResumenLideres>();
   const [error, setError] = useState('');
@@ -19,7 +19,7 @@ export function PanelLideres({ acceso, propio = false }: { acceso: Acceso; propi
       <div className="titulo">
         <div>
           <h1>{propio ? 'Dashboard' : 'Dashboard de líderes'}</h1>
-          <p>{propio ? 'Cómo va tu listado.' : 'Cómo crecen los listados y dónde están las personas.'}</p>
+          <p>{propio ? 'Cómo van tus listas.' : 'Cómo crecen las listas y dónde están las personas.'}</p>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
@@ -40,12 +40,12 @@ function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boole
   return (
     <>
       <dl className="cifras">
-        {!propio && <Cifra icono={<MdBadge />} nombre="Líderes" valor={lideres.length} pie={`${numero(conListado)} con personas en su listado`} />}
-        <Cifra icono={<MdContacts />} nombre="Personas distintas" valor={personas} pie={propio ? undefined : `${numero(registros / Math.max(1, conListado))} por líder en promedio`} />
+        {!propio && <Cifra icono={<MdBadge />} nombre="Líderes" valor={lideres.length} pie={`${numero(conListado)} con personas, ${cantidad(resumen.listas.length, 'lista', 'listas')}`} />}
+        <Cifra icono={<MdContacts />} nombre="Personas distintas" valor={personas} pie={propio ? `en ${cantidad(resumen.listas.length, 'lista', 'listas')}` : `${numero(registros / Math.max(1, conListado))} por líder en promedio`} />
         <Cifra icono={<MdLocationCity />} nombre="Municipios" valor={total} pie={cantidad(Object.keys(resumen.departamentos).length, 'departamento', 'departamentos')} />
         <Cifra icono={<MdHowToReg />} nombre="Han ido a un evento" valor={resumen.asistieron} pie={`${porcentaje(resumen.asistieron, personas)} % de las personas`} />
         <Cifra icono={<MdContactPhone />} nombre="Con celular o correo" valor={contacto} pie={`${porcentaje(contacto, registros)} % de los registros`} />
-        {!propio && <Cifra icono={<MdContentCopy />} nombre="En más de un listado" valor={resumen.repetidas} pie="El mismo documento con varios líderes" />}
+        {!propio && <Cifra icono={<MdContentCopy />} nombre="Con más de un líder" valor={resumen.repetidas} pie="El mismo documento en listas de varios" />}
       </dl>
 
       <div className="tablero">
@@ -54,7 +54,7 @@ function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boole
           datos={resumen.altas.map(({ dia, personas: nuevas }) => ({ inicia: `${dia}T12:00:00-05:00`, asistentes: nuevas }))}
           describir={(g) => <strong>{cantidad(g.asistencias, 'persona agregada', 'personas agregadas')}</strong>}
         />
-        <Tarjeta titulo="Asistencia a eventos" detalle="Personas de los listados que han ido a alguno">
+        <Tarjeta titulo="Asistencia a eventos" detalle="Personas de las listas que han ido a alguno">
           <Dona parte={resumen.asistieron} total={personas} nombre="Han ido" resto="Aún no" />
         </Tarjeta>
 
@@ -63,6 +63,9 @@ function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boole
             <Barras avatar maximo={10} filas={lideres.map((l) => ({ nombre: l.nombre, detalle: [l.sector, l.ciudad].filter(Boolean).join(', '), valor: l.personas, clave: l.id }))} />
           </Tarjeta>
         )}
+        <Tarjeta doble={propio} titulo="Personas por lista" detalle={resumen.listas.length > 5 ? 'Las 5 con más personas' : undefined}>
+          <Barras filas={resumen.listas.map((l) => ({ nombre: l.nombre, detalle: propio ? l.ciudad : l.lider, valor: l.personas, clave: l.id }))} />
+        </Tarjeta>
         {!propio && <Tarjeta titulo="Por sector" detalle="Sector del líder"><Barras total={registros} filas={filas(resumen.sectores)} /></Tarjeta>}
 
         <Tarjeta titulo="Por municipio" detalle={total > 5 ? 'Los 5 con más personas' : undefined}><Barras total={registros} filas={filas(resumen.ciudades)} /></Tarjeta>
@@ -79,7 +82,7 @@ function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boole
         {!propio && (
           <Tarjeta titulo="Líderes por revisar">
             <dl className="revisar">
-              <div><dt>Sin personas en su listado</dt><dd>{numero(lideres.length - conListado)}</dd></div>
+              <div><dt>Sin personas en sus listas</dt><dd>{numero(lideres.length - conListado)}</dd></div>
               <div><dt>Con datos incompletos</dt><dd>{numero(lideres.filter((l) => !l.completo).length)}</dd></div>
               <div><dt>Inactivos</dt><dd>{numero(lideres.filter((l) => !l.activo).length)}</dd></div>
             </dl>

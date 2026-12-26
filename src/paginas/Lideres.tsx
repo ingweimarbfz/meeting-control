@@ -50,7 +50,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
       <div className="titulo">
         <div>
           <h1>Líderes</h1>
-          <p>Crea a cada líder con su correo de Google. Solo verá su propio listado.</p>
+          <p>Crea a cada líder con su correo de Google. Solo verá sus propias listas.</p>
         </div>
         <div className="fila">
           <button
@@ -86,10 +86,10 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
                       <td>{l.sector || <small>Sin definir</small>}</td>
                       <td>{l.ciudad ? `${l.ciudad}, ${l.departamento}` : <small>Sin definir</small>}<small>{describirZona(l)}</small></td>
                       <td><span className={`estado ${l.activo ? (l.completo ? 'abierto' : 'programado') : ''}`}>{l.activo ? (l.completo ? 'Activo' : 'Faltan datos') : 'Inactivo'}</span></td>
-                      <td><strong>{l.personas}</strong></td>
+                      <td><strong>{l.personas}</strong><small>{l.listas === 1 ? 'en 1 lista' : `en ${l.listas} listas`}</small></td>
                       <td className="acciones">
                         <div>
-                          <a className="boton-icono" title="Ver su listado" aria-label={`Ver el listado de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>
+                          <a className="boton-icono" title="Ver sus listas" aria-label={`Ver las listas de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>
                           <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviar(l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${l.nombre}`} onClick={() => setEditando(l)}><MdEdit /></button>
                           {l.personas === 0 && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${l.nombre}`} onClick={() => setPorEliminar(l)}><MdDelete /></button>}
@@ -119,7 +119,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
       {porEliminar && (
         <Confirmar
           titulo="Eliminar al líder"
-          texto={`${porEliminar.nombre} ya no podrá entrar. No tiene personas en su listado. No se puede deshacer.`}
+          texto={`${porEliminar.nombre} ya no podrá entrar. No tiene personas en sus listas. No se puede deshacer.`}
           accion="Eliminar"
           ocupado={eliminando}
           alAceptar={() => eliminar(porEliminar)}
@@ -169,7 +169,7 @@ function Formulario({ lider, sectores, acceso, alCerrar, alGuardar }: Formulario
           </div>
           <label className="casilla">
             <input type="checkbox" checked={datos.activo} onChange={(e) => setDatos({ ...datos, activo: e.target.checked })} />
-            <span>Puede entrar y cambiar su listado</span>
+            <span>Puede entrar y cambiar sus listas</span>
           </label>
           {!lider && datos.activo && <CasillaInvitacion enviar={invitar} cambiar={setInvitar} />}
           <p role="alert" className="aviso error">{error}</p>

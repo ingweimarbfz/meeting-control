@@ -21,8 +21,9 @@ const HOJAS = {
   Personas: [
     'id', 'lider_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
     'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'mayor_de_edad', 'autorizacion_version', 'autorizado_en',
-    'creado_en', 'actualizado_en',
+    'creado_en', 'actualizado_en', 'lista_id',
   ],
+  Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en'],
   Configuracion: ['clave', 'valor'],
   Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en'],
 };
@@ -98,6 +99,12 @@ function escribirFilas(destino, numero, columnas, lista) {
     columnas.map((columna) => celdaSegura(String(datos[columna] == null ? '' : datos[columna])))
   );
   destino.getRange(numero, 1, valores.length, columnas.length).setNumberFormat('@').setValues(valores);
+}
+
+/** Escribe de una vez unas columnas seguidas en todas las filas que devolvió `leerConVacias`. */
+function escribirColumnas(nombre, columnas, filas) {
+  const valores = filas.map((fila) => columnas.map((columna) => celdaSegura(String(fila[columna]))));
+  hoja(nombre).getRange(2, HOJAS[nombre].indexOf(columnas[0]) + 1, valores.length, columnas.length).setNumberFormat('@').setValues(valores);
 }
 
 function numeroDeFila(nombre, id) {
