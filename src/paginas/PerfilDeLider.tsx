@@ -33,7 +33,7 @@ export function PerfilDeLider({ acceso, lider, alGuardar }: Props) {
       <div className="titulo">
         <div>
           <h1>Mis datos</h1>
-          <p>{lider.completo ? 'Se muestran al administrador junto a tu listado.' : 'Completa tus datos para empezar tu listado.'}</p>
+          <p>{lider.completo ? 'Se muestran al administrador junto a tus listas.' : 'Completa tus datos para crear tus listas.'}</p>
         </div>
       </div>
       <form className="tarjeta campos ancho" onSubmit={guardar}>

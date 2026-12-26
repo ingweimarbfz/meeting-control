@@ -60,12 +60,16 @@ El servidor guarda por lotes y en turnos: quien obtiene el turno escribe lo suyo
 
 1. En **Líderes**, el administrador crea a cada líder con su nombre y su correo de Google, y le envía el enlace de ingreso (`#/lider`).
 2. La primera vez, el líder completa sus datos: documento, celular, sector, departamento, ciudad y tipo de zona (barrio, corregimiento, vereda, caserío…).
-3. Después agrega a las personas a su cargo con sus datos de contacto. No se pide ubicación GPS.
+3. Después crea sus listas, por ejemplo una por barrio, vereda o corregimiento, y agrega a las personas con sus datos de contacto. No se pide ubicación GPS.
 
-- Cada líder solo ve, corrige y elimina su propio listado. El servidor lo comprueba en cada solicitud.
-- Al desactivar a un líder pierde el acceso de inmediato y su listado se conserva.
-- Un documento no se repite dentro de un listado, pero sí puede estar en los de varios líderes. **Dashboard de líderes** muestra cuántos son.
+- Cada líder solo ve, corrige y elimina sus propias listas. El servidor lo comprueba en cada solicitud.
+- Al desactivar a un líder pierde el acceso de inmediato y sus listas se conservan. El administrador también puede crear y corregir listas de cualquier líder.
+- Una lista solo se elimina cuando está vacía. Para pasar a una persona a otra lista, edítala.
+- Al corregir el lugar de una lista cambia el de sus personas, salvo el de quienes tenían otro.
+- Un líder no repite un documento entre sus listas, pero sí puede estar en las de varios líderes. **Dashboard de líderes** muestra cuántos son.
 - En **Configuración** se definen los sectores y el texto de autorización de estas personas, que debe decir para qué se usarán sus datos.
+
+Al actualizar desde una versión sin listas, ejecuta `instalar` **antes** de crear la versión nueva: agrega la pestaña `Listas` y reparte a las personas que ya estaban en una lista por cada lugar.
 
 Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA del DANE, tomados del paquete [@colombia-kit/divipola](https://www.npmjs.com/package/@colombia-kit/divipola) (datos con licencia CC BY-SA 4.0), con algunos nombres abreviados, como Cali o Cúcuta.
 

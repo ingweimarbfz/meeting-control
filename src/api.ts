@@ -161,26 +161,48 @@ export interface Lider extends DatosLider {
   /** Ya tiene todos sus datos y puede agregar personas. */
   completo: boolean;
   personas: number;
+  listas: number;
 }
 
-export interface PerfilLider extends Omit<Lider, 'personas'> {
+export interface PerfilLider extends Omit<Lider, 'personas' | 'listas'> {
   /** Vacío: el líder escribe su sector. */
   sectores: string[];
 }
 
-/** Una persona del listado de un líder. */
+/** Un grupo de personas de un líder: un barrio, una vereda… */
+export interface Lista extends Territorio {
+  id: string;
+  liderId: string;
+  nombre: string;
+  personas: number;
+}
+
+/** Sin nombre, el servidor usa el del lugar. */
+export type DatosLista = Territorio & { id?: string; liderId: string; nombre: string };
+
+/** Lo que ve un líder de lo suyo, o un administrador de todos. */
+export interface Listados {
+  lideres: { id: string; nombre: string }[];
+  listas: Lista[];
+  personas: Integrante[];
+}
+
+/** Una persona de la lista de un líder. */
 export interface Integrante extends Omit<Persona, 'mayorDeEdad' | 'autoriza' | 'autorizacionVersion'>, Territorio {
   id: string;
   liderId: string;
+  /** Vacío solo si se guardó antes de que hubiera listas. */
+  listaId: string;
   lider: string;
   sector: string;
   creadoEn: string;
 }
 
-export type DatosIntegrante = Persona & Territorio & { id?: string };
+export type DatosIntegrante = Persona & Territorio & { id?: string; listaId: string };
 
 export interface ResumenLideres {
   lideres: { id: string; nombre: string; sector: string; ciudad: string; activo: boolean; completo: boolean; personas: number }[];
+  listas: { id: string; nombre: string; lider: string; ciudad: string; personas: number }[];
   /** Filas en los listados; una persona repetida cuenta una vez por líder. */
   registros: number;
   personas: number;
@@ -261,9 +283,11 @@ export const api = {
   eliminarLider: (id: string, token: string) => pedir<{ id: string }>('lideres.eliminar', { id }, token),
   verLider: (token: string) => pedir<PerfilLider>('lider.ver', {}, token),
   guardarPerfil: (datos: DatosLider, token: string) => pedir<PerfilLider>('lider.perfil', datos, token),
-  // `propio` usa las acciones del líder, que solo alcanzan su listado.
+  // `propio` usa las acciones del líder, que solo alcanzan sus listas.
   verResumenLideres: (propio: boolean, token: string) => pedir<ResumenLideres>(propio ? 'lider.panel' : 'lideres.panel', {}, token),
-  listarPersonas: (propio: boolean, token: string) => pedir<Integrante[]>(propio ? 'lider.personas' : 'personas.listar', {}, token),
+  verListados: (propio: boolean, token: string) => pedir<Listados>(propio ? 'lider.listados' : 'listados.ver', {}, token),
+  guardarLista: (propio: boolean, datos: DatosLista, token: string) => pedir<Lista>(propio ? 'lider.guardarLista' : 'listas.guardar', datos, token),
+  eliminarLista: (propio: boolean, id: string, token: string) => pedir<{ id: string }>(propio ? 'lider.eliminarLista' : 'listas.eliminar', { id }, token),
   guardarPersona: (propio: boolean, datos: DatosIntegrante, token: string) =>
     pedir<Integrante>(propio ? 'lider.guardarPersona' : 'personas.guardar', datos, token),
   eliminarPersona: (propio: boolean, id: string, token: string) =>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { MdContacts, MdDelete, MdDownload, MdEdit, MdPersonAdd, MdSearch } from 'react-icons/md';
-import { api, type Configuracion, type Integrante, type PerfilLider } from '../api';
+import { MdContacts, MdDelete, MdDownload, MdEdit, MdPersonAdd, MdPlaylistAdd, MdSearch } from 'react-icons/md';
+import { api, type Configuracion, type Integrante, type Lista, type Listados, type PerfilLider } from '../api';
 import { conFecha, descargarExcel } from '../excel';
 import { fechaCorta, fechaYHora } from '../fechas';
 import { normalizar } from '../texto';
@@ -8,44 +8,59 @@ import { Avatar } from './Avatar';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 import { CamposTerritorio, describirZona } from './CamposTerritorio';
 import { Confirmar, Dialogo } from './Dialogo';
+import { FormularioDeLista, TarjetasDeListas } from './Listas';
 import type { Acceso } from './Marco';
 
 interface Props {
   acceso: Acceso;
   marca: Configuracion;
-  /** Con `lider`, es su propio listado. Sin él, un administrador ve los de todos. */
+  /** Con `lider`, son sus propias listas. Sin él, un administrador ve las de todos. */
   lider?: PerfilLider;
-  /** Listado que el administrador abre desde la página de líderes. */
+  /** Líder que el administrador abre desde la página de líderes. */
   liderId?: string;
 }
 
 export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
   const propio = Boolean(lider);
-  const [personas, setPersonas] = useState<Integrante[]>();
-  const [de, setDe] = useState(liderId);
+  const [listados, setListados] = useState<Listados>();
+  const [de, setDe] = useState(lider?.id ?? liderId);
+  const [enLista, setEnLista] = useState('');
   const [ciudad, setCiudad] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [editando, setEditando] = useState<Integrante | 'nueva'>();
-  const [porEliminar, setPorEliminar] = useState<Integrante>();
+  const [editandoLista, setEditandoLista] = useState<Lista | 'nueva'>();
+  const [porEliminar, setPorEliminar] = useState<{ persona: Integrante } | { lista: Lista }>();
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    api.listarPersonas(propio, acceso.token).then(setPersonas, (e) => setError(acceso.fallo(e)));
-  }, []);
+  const cargar = () => api.verListados(propio, acceso.token).then(setListados, (e) => setError(acceso.fallo(e)));
+  useEffect(() => { cargar(); }, []);
 
-  const lideres = useMemo(() => [...new Map(personas?.map((p) => [p.liderId, p.lider]))].sort((a, b) => a[1].localeCompare(b[1])), [personas]);
+  const personas = listados?.personas;
+  // El conteo sale de las personas en pantalla, que cambian sin volver a cargar.
+  const listas = useMemo(
+    () => listados?.listas.map((l) => ({ ...l, personas: listados.personas.filter((p) => p.listaId === l.id).length })).sort((a, b) => a.nombre.localeCompare(b.nombre)) ?? [],
+    [listados],
+  );
+  const delLider = listas.filter((l) => l.liderId === de);
+  const nombreDeLista = (id: string) => listas.find((l) => l.id === id)?.nombre ?? '';
   const ciudades = useMemo(() => [...new Set(personas?.map((p) => p.ciudad))].sort((a, b) => a.localeCompare(b)), [personas]);
   const visibles = (personas ?? []).filter((p) =>
-    (!de || p.liderId === de) && (!ciudad || p.ciudad === ciudad)
+    (!de || p.liderId === de) && (!enLista || p.listaId === enLista) && (!ciudad || p.ciudad === ciudad)
     && normalizar(`${p.nombre} ${p.documento} ${p.celular} ${p.correo} ${p.zonaNombre}`).includes(normalizar(busqueda.trim())));
 
-  const eliminar = async (persona: Integrante) => {
+  const eliminar = async (que: NonNullable<typeof porEliminar>) => {
     setError('');
     setEliminando(true);
     try {
-      await api.eliminarPersona(propio, persona.id, acceso.token);
-      setPersonas((lista) => lista?.filter((otra) => otra.id !== persona.id));
+      if ('persona' in que) {
+        await api.eliminarPersona(propio, que.persona.id, acceso.token);
+        setListados((l) => l && { ...l, personas: l.personas.filter((otra) => otra.id !== que.persona.id) });
+      } else {
+        await api.eliminarLista(propio, que.lista.id, acceso.token);
+        setListados((l) => l && { ...l, listas: l.listas.filter((otra) => otra.id !== que.lista.id) });
+        setEnLista('');
+      }
     } catch (e) {
       setError(acceso.fallo(e));
     } finally {
@@ -54,42 +69,67 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
     }
   };
 
+  const guardada = (lista: Lista) => {
+    setListados((l) => l && { ...l, listas: [...l.listas.filter((otra) => otra.id !== lista.id), lista] });
+    setEnLista(lista.id);
+    setEditandoLista(undefined);
+    // Al corregir el lugar, el servidor también lo cambia en las personas.
+    if (editandoLista !== 'nueva') cargar();
+  };
+
   const descargar = () => descargarExcel(
-    conFecha(lider ? `Listado de ${lider.nombre}` : 'Listados de líderes'),
-    [['Líder', 26], ['Sector', 18], ['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Tipo de zona', 16], ['Zona', 22], ['Agregada', 26]],
-    visibles.map((p) => [p.lider, p.sector, p.nombre, p.documento, p.sexo, p.celular, p.correo, p.direccion, p.departamento, p.ciudad, p.zonaTipo, p.zonaNombre, fechaYHora(p.creadoEn)]),
+    conFecha(lider ? `Listas de ${lider.nombre}` : 'Listas de líderes'),
+    [['Líder', 26], ['Sector', 18], ['Lista', 26], ['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Tipo de zona', 16], ['Zona', 22], ['Agregada', 26]],
+    visibles.map((p) => [p.lider, p.sector, nombreDeLista(p.listaId), p.nombre, p.documento, p.sexo, p.celular, p.correo, p.direccion, p.departamento, p.ciudad, p.zonaTipo, p.zonaNombre, fechaYHora(p.creadoEn)]),
   ).catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'));
 
   return (
     <main>
       <div className="titulo">
         <div>
-          <h1>{propio ? 'Mi listado' : 'Listados'}</h1>
-          <p>{propio ? 'Las personas que tienes a tu cargo. Solo tú y el administrador las ven.' : 'Las personas que cada líder tiene a su cargo.'}</p>
+          <h1>{propio ? 'Mis listas' : 'Listados'}</h1>
+          <p>{propio ? 'Una lista por barrio, vereda o grupo. Solo tú y el administrador las ven.' : 'Las listas de cada líder y las personas a su cargo.'}</p>
         </div>
         <div className="fila">
-          {propio && <button className="boton" onClick={() => setEditando('nueva')}><MdPersonAdd />Agregar persona</button>}
+          {propio && listas.length > 0 && <button className="boton" onClick={() => setEditando('nueva')}><MdPersonAdd />Agregar persona</button>}
           <button className="boton-claro" disabled={!visibles.length} onClick={descargar}><MdDownload />Descargar Excel</button>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
-      {!personas && !error && <p className="cargando">Cargando personas…</p>}
-      {personas?.length === 0 && (
-        <section className="tarjeta vacio"><MdContacts /><p>{propio ? 'Tu listado está vacío. Agrega a la primera persona.' : 'Ningún líder ha agregado personas todavía.'}</p></section>
+      {!listados && !error && <p className="cargando">Cargando listas…</p>}
+      {listados && propio && !listas.length && (
+        <section className="tarjeta vacio">
+          <MdPlaylistAdd />
+          <p>Crea tu primera lista, por ejemplo una por cada barrio o vereda. Después agregas a las personas.</p>
+          <button className="boton" onClick={() => setEditandoLista('nueva')}>Crear lista</button>
+        </section>
       )}
-      {personas && personas.length > 0 && (
+      {listados?.lideres.length === 0 && <section className="tarjeta vacio"><MdContacts /><p>Todavía no hay líderes. Créalos en la sección Líderes.</p></section>}
+      {listados && listados.lideres.length > 0 && (!propio || listas.length > 0) && (
         <>
-          <div className="fila filtros">
-            {!propio && (
+          {!propio && (
+            <div className="fila filtros">
               <label>Líder
-                <select value={de} onChange={(e) => setDe(e.target.value)}>
+                <select value={de} onChange={(e) => { setDe(e.target.value); setEnLista(''); }}>
                   <option value="">Todos</option>
-                  {/* Un líder sin personas no está en los datos, pero puede ser el que se abrió. */}
-                  {de && !lideres.some(([id]) => id === de) && <option value={de}>Este líder, sin personas</option>}
-                  {lideres.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+                  {listados.lideres.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
                 </select>
+                {!de && <small>Elige un líder para ver o crear sus listas.</small>}
               </label>
-            )}
+            </div>
+          )}
+          {de && (
+            <TarjetasDeListas
+              listas={delLider}
+              total={listados.personas.filter((p) => p.liderId === de).length}
+              elegida={enLista}
+              alElegir={setEnLista}
+              alCrear={() => setEditandoLista('nueva')}
+              alEditar={setEditandoLista}
+              alEliminar={(lista) => setPorEliminar({ lista })}
+            />
+          )}
+          <div className="fila filtros">
             <label>Buscar
               <span className="con-icono"><MdSearch /><input type="search" placeholder="Nombre, documento, celular o zona" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></span>
             </label>
@@ -101,21 +141,23 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
             </label>
           </div>
           <section className="tarjeta tabla apilable">
-            <p className="conteo">{visibles.length} de {personas.length} personas</p>
+            <p className="conteo">{visibles.length} de {personas!.length} personas</p>
+            {!visibles.length && <p className="vacio">{busqueda || ciudad ? 'Ninguna persona coincide con la búsqueda.' : 'Todavía no hay personas aquí.'}</p>}
             {visibles.length > 0 && (
               <table>
-                <thead><tr><th>Persona</th><th>Contacto</th><th>Territorio</th>{propio ? <th>Agregada</th> : <th>Líder</th>}<th className="acciones">Acciones</th></tr></thead>
+                <thead><tr><th>Persona</th><th>Contacto</th><th>Territorio</th><th>Lista</th>{propio ? <th>Agregada</th> : <th>Líder</th>}<th className="acciones">Acciones</th></tr></thead>
                 <tbody>
                   {visibles.map((p) => (
                     <tr key={p.id}>
                       <th scope="row"><div className="persona"><Avatar nombre={p.nombre} /><span>{p.nombre}<small>Doc. {p.documento}, {p.sexo}</small></span></div></th>
                       <td>{p.celular || 'Sin celular'}<small>{p.correo}</small></td>
                       <td>{p.ciudad}, {p.departamento}<small>{[describirZona(p), p.direccion].filter(Boolean).join(', ')}</small></td>
+                      <td className="de-lista">{nombreDeLista(p.listaId) || 'Sin asignar'}</td>
                       <td>{propio ? fechaCorta(p.creadoEn) : <>{p.lider}<small>{p.sector}</small></>}</td>
                       <td className="acciones">
                         <div>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${p.nombre}`} onClick={() => setEditando(p)}><MdEdit /></button>
-                          <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${p.nombre}`} onClick={() => setPorEliminar(p)}><MdDelete /></button>
+                          <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${p.nombre}`} onClick={() => setPorEliminar({ persona: p })}><MdDelete /></button>
                         </div>
                       </td>
                     </tr>
@@ -130,16 +172,34 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
         <Formulario
           persona={editando === 'nueva' ? undefined : editando}
           lider={lider}
+          listas={editando === 'nueva' ? delLider : listas.filter((l) => l.liderId === editando.liderId)}
+          enLista={enLista}
           marca={marca}
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
-          alGuardar={(persona) => setPersonas((lista = []) => (lista.some((otra) => otra.id === persona.id) ? lista.map((otra) => (otra.id === persona.id ? persona : otra)) : [persona, ...lista]))}
+          alGuardar={(persona) => setListados((l) => l && {
+            ...l,
+            personas: l.personas.some((otra) => otra.id === persona.id) ? l.personas.map((otra) => (otra.id === persona.id ? persona : otra)) : [persona, ...l.personas],
+          })}
+        />
+      )}
+      {editandoLista && (
+        <FormularioDeLista
+          lista={editandoLista === 'nueva' ? undefined : editandoLista}
+          liderId={de}
+          lugar={{ departamento: lider?.departamento ?? delLider[0]?.departamento ?? '', ciudad: lider?.ciudad ?? delLider[0]?.ciudad ?? '' }}
+          propio={propio}
+          acceso={acceso}
+          alCerrar={() => setEditandoLista(undefined)}
+          alGuardar={guardada}
         />
       )}
       {porEliminar && (
         <Confirmar
-          titulo="Eliminar a la persona"
-          texto={`Se borrarán los datos de ${porEliminar.nombre} de este listado. No se puede deshacer.`}
+          titulo={'persona' in porEliminar ? 'Eliminar a la persona' : 'Eliminar la lista'}
+          texto={'persona' in porEliminar
+            ? `Se borrarán los datos de ${porEliminar.persona.nombre}. No se puede deshacer.`
+            : `Se borrará la lista ${porEliminar.lista.nombre}, que no tiene personas.`}
           accion="Eliminar"
           ocupado={eliminando}
           alAceptar={() => eliminar(porEliminar)}
@@ -153,21 +213,32 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
 interface FormularioProps {
   persona?: Integrante;
   lider?: PerfilLider;
+  /** Las del líder de esta persona. */
+  listas: Lista[];
+  /** La que está abierta en la página. */
+  enLista: string;
   marca: Configuracion;
   acceso: Acceso;
   alCerrar: () => void;
   alGuardar: (persona: Integrante) => void;
 }
 
-function Formulario({ persona, lider, marca, acceso, alCerrar, alGuardar }: FormularioProps) {
-  // Casi siempre la persona vive donde su líder: el territorio empieza con el suyo.
-  const [datos, setDatos] = useState(() => ({
-    ...PERSONA_VACIA,
-    departamento: lider?.departamento ?? '', ciudad: lider?.ciudad ?? '', zonaTipo: lider?.zonaTipo ?? '', zonaNombre: lider?.zonaNombre ?? '',
-    ...persona,
-    // Quien ya está en el listado aceptó al agregarse.
-    mayorDeEdad: Boolean(persona), autoriza: Boolean(persona),
-  }));
+function Formulario({ persona, lider, listas, enLista, marca, acceso, alCerrar, alGuardar }: FormularioProps) {
+  // Casi siempre la persona vive en el lugar de la lista: el territorio empieza con ese.
+  const lugarDe = (id: string) => {
+    const { departamento = '', ciudad = '', zonaTipo = '', zonaNombre = '' } = listas.find((l) => l.id === id) ?? {};
+    return { departamento, ciudad, zonaTipo, zonaNombre };
+  };
+  const [datos, setDatos] = useState(() => {
+    const listaId = enLista || (listas.length === 1 ? listas[0].id : '');
+    return {
+      ...PERSONA_VACIA,
+      listaId, ...lugarDe(listaId),
+      ...persona,
+      // Quien ya está en una lista aceptó al agregarse.
+      mayorDeEdad: Boolean(persona), autoriza: Boolean(persona),
+    };
+  });
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
   const cambiar = (cambio: Partial<typeof datos>) => setDatos((actual) => ({ ...actual, ...cambio }));
@@ -184,9 +255,9 @@ function Formulario({ persona, lider, marca, acceso, alCerrar, alGuardar }: Form
         alCerrar();
         return;
       }
-      // El territorio se conserva para la siguiente persona.
+      // La lista y el territorio se conservan para la siguiente persona.
       cambiar(PERSONA_VACIA);
-      setAviso({ texto: `${guardada.nombre} quedó en tu listado.` });
+      setAviso({ texto: `${guardada.nombre} quedó en la lista.` });
     } catch (e) {
       setAviso({ texto: acceso.fallo(e), error: true });
     }
@@ -197,6 +268,13 @@ function Formulario({ persona, lider, marca, acceso, alCerrar, alGuardar }: Form
     <Dialogo titulo={persona ? 'Editar persona' : 'Agregar persona'} ancho alCerrar={alCerrar}>
       <form onSubmit={guardar} className="campos">
         <div className="dialogo-cuerpo">
+          <label>Lista
+            {/* Al agregar, el lugar sigue a la lista. Al mover a alguien, conserva el suyo. */}
+            <select required value={datos.listaId} onChange={(e) => cambiar({ listaId: e.target.value, ...(!persona && lugarDe(e.target.value)) })}>
+              <option value="" disabled>Elige una lista</option>
+              {listas.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+            </select>
+          </label>
           <div className="rejilla">
             <CamposPersona datos={datos} cambiar={cambiar} />
             <CamposTerritorio datos={datos} cambiar={cambiar} />

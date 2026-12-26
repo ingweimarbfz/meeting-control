@@ -1,6 +1,6 @@
 /**
- * Líderes y sus listados. El administrador crea a cada líder con su correo de Google;
- * el líder entra con esa cuenta y solo ve y cambia su propio listado.
+ * Líderes y las personas a su cargo; sus listas están en Listas.js. El administrador crea a cada líder con su correo de Google;
+ * el líder entra con esa cuenta y solo ve y cambia lo suyo.
  */
 const ZONAS = ['Casco urbano', 'Barrio', 'Comuna', 'Corregimiento', 'Vereda', 'Caserío', 'Centro poblado', 'Inspección', 'Otro'];
 
@@ -42,8 +42,9 @@ function verLider(lider) {
 
 function listarLideres() {
   const totales = contar(leerFilas('Personas'), (fila) => fila.lider_id);
+  const listas = contar(leerFilas('Listas'), (fila) => fila.lider_id);
   return leerFilas('Lideres')
-    .map((fila) => Object.assign(liderParaPanel(fila), { personas: totales[fila.id] || 0 }))
+    .map((fila) => Object.assign(liderParaPanel(fila), { personas: totales[fila.id] || 0, listas: listas[fila.id] || 0 }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 
@@ -67,8 +68,8 @@ function guardarLider(datos, admin) {
       lider = Object.assign(campos, { id: Utilities.getUuid(), creado_por: admin.correo, creado_en: new Date().toISOString() });
       agregarFila('Lideres', lider);
     }
-    const personas = leerFilas('Personas').filter((fila) => fila.lider_id === lider.id).length;
-    return Object.assign(liderParaPanel(lider), { personas });
+    const cuantas = (nombre) => leerFilas(nombre).filter((fila) => fila.lider_id === lider.id).length;
+    return Object.assign(liderParaPanel(lider), { personas: cuantas('Personas'), listas: cuantas('Listas') });
   });
 }
 
@@ -86,8 +87,9 @@ function guardarPerfil(datos, lider) {
 function eliminarLider(id) {
   return conBloqueo(() => {
     if (leerFilas('Personas').some((fila) => fila.lider_id === id)) {
-      throw errorApi('con_personas', 'Este líder tiene personas en su listado. Desactívalo para quitarle el acceso sin perder la información.');
+      throw errorApi('con_personas', 'Este líder tiene personas en sus listas. Desactívalo para quitarle el acceso sin perder la información.');
     }
+    leerFilas('Listas').filter((fila) => fila.lider_id === id).forEach((fila) => eliminarFila('Listas', fila.id));
     eliminarFila('Lideres', id);
     return { id };
   });
@@ -126,20 +128,11 @@ function validarTerritorio(datos, completo) {
   return lugar;
 }
 
-/** Con `liderId` devuelve solo ese listado. */
-function listarPersonas(liderId) {
-  const lideres = {};
-  leerFilas('Lideres').forEach((fila) => { lideres[fila.id] = fila; });
-  return leerFilas('Personas')
-    .filter((fila) => !liderId || fila.lider_id === liderId)
-    .map((fila) => personaParaPanel(fila, lideres[fila.lider_id]))
-    .reverse();
-}
-
 function personaParaPanel(fila, lider) {
   return {
     id: fila.id,
     liderId: fila.lider_id,
+    listaId: fila.lista_id,
     lider: lider ? lider.nombre : '',
     sector: lider ? lider.sector : '',
     nombre: fila.nombre,
@@ -160,13 +153,19 @@ function personaParaPanel(fila, lider) {
 function guardarPersona(datos, lider) {
   const campos = Object.assign(validarPersona(datos), validarTerritorio(datos, true));
   if (lider && !perfilCompleto(lider)) throw errorApi('perfil_incompleto', 'Completa tus datos antes de agregar personas.');
-  if (!lider && !datos.id) throw errorApi('datos_invalidos', 'Solo un líder puede agregar personas a su listado.');
+  if (!lider && !datos.id) throw errorApi('datos_invalidos', 'Solo un líder puede agregar personas a sus listas.');
   return conBloqueo(() => {
     const personas = leerFilas('Personas');
     const actual = datos.id && buscarPersona(personas, datos.id, lider);
     const liderId = actual ? actual.lider_id : lider.id;
-    if (personas.some((fila) => fila.lider_id === liderId && String(fila.documento) === campos.documento && fila.id !== datos.id)) {
-      throw errorApi('ya_registrado', 'Ese número de documento ya está en el listado.');
+    const listas = leerFilas('Listas').filter((fila) => fila.lider_id === liderId);
+    const lista = listas.find((fila) => fila.id === datos.listaId);
+    if (!lista) throw errorApi('datos_invalidos', 'Elige la lista de esta persona. Si no aparece, recarga la página.');
+    campos.lista_id = lista.id;
+    const repetida = personas.find((fila) => fila.lider_id === liderId && String(fila.documento) === campos.documento && fila.id !== datos.id);
+    if (repetida) {
+      const otra = listas.find((fila) => fila.id === repetida.lista_id);
+      throw errorApi('ya_registrado', 'Ese número de documento ya está en ' + (otra ? 'la lista «' + otra.nombre + '».' : 'tus listas.'));
     }
     const ahora = new Date().toISOString();
     let persona;
@@ -189,7 +188,7 @@ function eliminarPersona(id, lider) {
   });
 }
 
-/** Una persona de otro listado responde igual que una que no existe. */
+/** Una persona de otro líder responde igual que una que no existe. */
 function buscarPersona(personas, id, lider) {
   const persona = personas.find((fila) => fila.id === id && (!lider || fila.lider_id === lider.id));
   if (!persona) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
@@ -201,6 +200,9 @@ function verPanelLideres(lider) {
   const lideres = leerFilas('Lideres').filter((fila) => !lider || fila.id === lider.id);
   const personas = leerFilas('Personas').filter((fila) => !lider || fila.lider_id === lider.id);
   const porLider = contar(personas, (fila) => fila.lider_id);
+  const porLista = contar(personas, (fila) => fila.lista_id);
+  const nombreDe = {};
+  lideres.forEach((fila) => { nombreDe[fila.id] = fila.nombre; });
   const sectorDe = {};
   lideres.forEach((fila) => { sectorDe[fila.id] = fila.sector || 'Sin sector'; });
   const listados = contar(personas, (fila) => fila.documento);
@@ -217,6 +219,9 @@ function verPanelLideres(lider) {
       completo: perfilCompleto(fila),
       personas: porLider[fila.id] || 0,
     })),
+    listas: leerFilas('Listas')
+      .filter((fila) => nombreDe[fila.lider_id] !== undefined)
+      .map((fila) => ({ id: fila.id, nombre: fila.nombre, lider: nombreDe[fila.lider_id], ciudad: fila.ciudad, personas: porLista[fila.id] || 0 })),
     registros: personas.length,
     personas: documentos.length,
     // Un mismo documento en los listados de varios líderes.

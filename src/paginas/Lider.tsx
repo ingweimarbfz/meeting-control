@@ -6,7 +6,7 @@ import { PerfilDeLider } from './PerfilDeLider';
 import { Personas } from './Personas';
 
 const MENU = [
-  ['Mi equipo', [['listado', 'Mi listado', MdContacts], ['resumen', 'Dashboard', MdInsights]]],
+  ['Mi equipo', [['listado', 'Mis listas', MdContacts], ['resumen', 'Dashboard', MdInsights]]],
   ['Cuenta', [['datos', 'Mis datos', MdPerson]]],
 ] as const;
 

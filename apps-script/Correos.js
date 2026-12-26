@@ -13,8 +13,8 @@ const TEXTOS_INVITACION = {
   lider: {
     rol: 'Líder',
     ruta: '#/lider',
-    resumen: 'Ya puedes crear tu listado de personas.',
-    detalle: 'La primera vez completas tus datos. Después agregas a las personas a tu cargo y ves cómo avanza tu listado.',
+    resumen: 'Ya puedes crear tus listas de personas.',
+    detalle: 'La primera vez completas tus datos. Después creas una lista por cada barrio, vereda o grupo y agregas a las personas.',
     aviso: 'Agrega solo a personas que hayan autorizado el uso de sus datos.',
   },
 };

@@ -57,7 +57,7 @@ export function CamposTerritorio({ datos, opcional, cambiar }: Props) {
         </select>
       </label>
       {datos.zonaTipo && datos.zonaTipo !== SIN_NOMBRE && (
-        <label>{datos.zonaTipo === 'Otro' ? '¿Cuál?' : `Nombre de ${ARTICULOS[datos.zonaTipo] ?? 'la zona'}`}
+        <label>{datos.zonaTipo === 'Otro' ? '¿Cuál?' : `Nombre ${DE_ZONA[datos.zonaTipo] ?? 'de la zona'}`}
           <input required={!opcional} maxLength={80} autoComplete="off" value={datos.zonaNombre} onChange={(e) => cambiar({ zonaNombre: e.target.value })} />
         </label>
       )}
@@ -65,9 +65,9 @@ export function CamposTerritorio({ datos, opcional, cambiar }: Props) {
   );
 }
 
-const ARTICULOS: Record<string, string> = {
-  Barrio: 'el barrio', Comuna: 'la comuna', Corregimiento: 'el corregimiento', Vereda: 'la vereda', Caserío: 'el caserío',
-  'Centro poblado': 'el centro poblado', Inspección: 'la inspección',
+const DE_ZONA: Record<string, string> = {
+  Barrio: 'del barrio', Comuna: 'de la comuna', Corregimiento: 'del corregimiento', Vereda: 'de la vereda', Caserío: 'del caserío',
+  'Centro poblado': 'del centro poblado', Inspección: 'de la inspección',
 };
 
 /** "Vereda La Mosca, Rionegro". */
