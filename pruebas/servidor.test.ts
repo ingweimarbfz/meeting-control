@@ -201,6 +201,33 @@ describe('registro de asistencia', () => {
     expect(servidor.pedir('asistencia.registrar', envio)).toEqual(primera);
     expect(listar(evento.id)).toHaveLength(1);
   });
+  it('si dos personas se cruzan al guardar, queda solo la primera', () => {
+    const evento = crearEvento();
+    const hoja = servidor.hojas.get('Asistentes')!;
+    const agregar = hoja.appendRow.bind(hoja);
+    // Otra solicitud guarda justo entre la comprobación y la escritura de esta.
+    const cruzar = (cambios: Record<string, string>) => {
+      hoja.appendRow = (valores) => {
+        const otra = [...valores];
+        Object.entries(cambios).forEach(([columna, valor]) => { otra[hoja.filas[0].indexOf(columna)] = valor; });
+        agregar(otra);
+        agregar(valores);
+      };
+    };
+    cruzar({ id: randomUUID(), nombre: 'Primera' });
+    expect(codigoDe(registrar(evento.codigo))).toBe('ya_registrado');
+    expect(listar(evento.id).map((a: { nombre: string }) => a.nombre)).toEqual(['Primera']);
+
+    // El mismo envío llega dos veces a la vez: los dos reciben el mismo número.
+    cruzar({});
+    expect(registrar(evento.codigo, { documento: '2222' }).datos.numero).toBe(2);
+    expect(listar(evento.id)).toHaveLength(2);
+
+    servidor.pedir('configuracion.guardar', { ...valida, maximoPorCelular: 1 }, crearToken());
+    cruzar({ id: randomUUID(), documento: '3333' });
+    expect(codigoDe(registrar(evento.codigo, { documento: '4444', equipoId: 'nuevo' }))).toBe('limite_equipo');
+    expect(listar(evento.id)).toHaveLength(3);
+  });
   it.each([
     ['fuera del radio', { latitud: 4.61 }, 'fuera_del_lugar'],
     ['con GPS muy impreciso y lejos', { latitud: 4.61, precision: 900 }, 'gps_impreciso'],

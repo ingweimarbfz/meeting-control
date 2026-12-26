@@ -53,7 +53,6 @@ function celdaSegura(valor) {
 /** Agrega un objeto como fila. Todo se guarda como texto para conservar ceros y signos. */
 function agregarFila(nombre, datos) {
   // El apóstrofo inicial le indica a la hoja que es texto; no queda guardado en la celda.
-  // Con appendRow cada registro tarda cerca de la mitad que dando formato y escribiendo aparte.
   hoja(nombre).appendRow(valoresDeFila(HOJAS[nombre], datos).map((valor) => valor && "'" + valor));
 }
 

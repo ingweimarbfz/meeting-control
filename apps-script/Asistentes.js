@@ -58,27 +58,65 @@ function agregarAsistente(datos, admin) {
   );
 }
 
-/** `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite. */
+/**
+ * Guarda sin turnos para que muchas personas se registren a la vez: agrega la
+ * fila (Google garantiza que dos no se pisan) y después comprueba si alguien se
+ * adelantó con el mismo documento. Si pasó, retira la fila propia.
+ * `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite.
+ */
 function guardarAsistente(evento, asistente, maximo) {
-  return conBloqueo(() => {
-    const registrados = leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id);
-    const delEquipo = registrados.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
-    const restantes = (hechos) => (maximo ? Math.max(0, maximo - hechos) : null);
-    // El celular reintenta si no recibió respuesta: el mismo envío no se guarda dos veces.
-    const repetido = registrados.findIndex((fila) => fila.id === asistente.id);
-    if (repetido >= 0) return { numero: repetido + 1, hora: registrados[repetido].hora_servidor, restantes: restantes(delEquipo) };
-    if (registrados.some((fila) => String(fila.documento) === asistente.documento)) {
-      throw errorApi('ya_registrado', 'Este número de documento ya está registrado en el evento.');
-    }
-    if (maximo && delEquipo >= maximo) {
-      throw errorApi('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
-    }
-    const hora = new Date().toISOString();
-    agregarFila(
-      'Asistentes',
-      Object.assign(asistente, { evento_id: evento.id, hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora })
-    );
-    return { numero: registrados.length + 1, hora, restantes: restantes(delEquipo + 1) };
+  const delEvento = () => leerFilas('Asistentes').filter((fila) => fila.evento_id === evento.id);
+  const existente = reciboSiExiste(delEvento(), asistente, maximo);
+  if (existente) return existente;
+
+  const hora = new Date().toISOString();
+  agregarFila(
+    'Asistentes',
+    Object.assign(asistente, { evento_id: evento.id, hora_servidor: hora, autorizado_en: asistente.hora_dispositivo || hora })
+  );
+  SpreadsheetApp.flush();
+
+  const filas = delEvento();
+  const posicion = filas.map((fila) => fila.id).lastIndexOf(asistente.id);
+  const previas = filas.slice(0, posicion);
+  try {
+    const repetido = reciboSiExiste(previas, asistente, maximo);
+    if (repetido) retirarFila(asistente.id);
+    return repetido || recibo(posicion + 1, hora, previas, asistente, maximo, 1);
+  } catch (error) {
+    retirarFila(asistente.id);
+    throw error;
+  }
+}
+
+/** Falla si la persona ya está o el equipo llegó al límite. El mismo envío repetido devuelve su recibo. */
+function reciboSiExiste(filas, asistente, maximo) {
+  // El celular reintenta si no recibió respuesta.
+  const repetido = filas.findIndex((fila) => fila.id === asistente.id);
+  if (repetido >= 0) return recibo(repetido + 1, filas[repetido].hora_servidor, filas, asistente, maximo, 0);
+  if (filas.some((fila) => String(fila.documento) === asistente.documento)) {
+    throw errorApi('ya_registrado', 'Este número de documento ya está registrado en el evento.');
+  }
+  if (maximo && contarDelEquipo(filas, asistente) >= maximo) {
+    throw errorApi('limite_equipo', 'Este celular ya llegó al máximo de registros permitidos (' + maximo + '). Pide ayuda al organizador.');
+  }
+  return null;
+}
+
+function recibo(numero, hora, filas, asistente, maximo, nuevos) {
+  const hechos = contarDelEquipo(filas, asistente) + nuevos;
+  return { numero, hora, restantes: maximo ? Math.max(0, maximo - hechos) : null };
+}
+
+function contarDelEquipo(filas, asistente) {
+  return filas.filter((fila) => asistente.equipo_id && fila.equipo_id === asistente.equipo_id).length;
+}
+
+/** Quita la última fila con ese id: un envío repetido puede tener otra anterior, que se conserva. */
+function retirarFila(id) {
+  conBloqueo(() => {
+    const posicion = leerFilas('Asistentes').map((fila) => fila.id).lastIndexOf(id);
+    if (posicion >= 0) hoja('Asistentes').deleteRow(posicion + 2);
   });
 }
 
