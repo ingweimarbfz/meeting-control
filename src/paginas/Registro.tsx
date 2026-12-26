@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type Configuracion, type EventoPublico, type Registro as DatosRegistro } from '../api';
 import { hora } from '../fechas';
 import { agregarPendiente, equipoId, esTemporal } from '../local';
-import { pedirUbicacion } from '../ubicacion';
+import { ErrorUbicacion, pedirUbicacion } from '../ubicacion';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Resultado {
@@ -16,6 +16,7 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
   const [codigo, setCodigo] = useState('');
   const [paso, setPaso] = useState('');
   const [error, setError] = useState('');
+  const [pasos, setPasos] = useState<string[]>([]);
   const [resultado, setResultado] = useState<Resultado>();
   // El mismo identificador en cada reintento evita guardar dos veces a la persona.
   const id = useRef(crypto.randomUUID());
@@ -26,6 +27,7 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
   const registrar = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setPasos([]);
     try {
       setPaso('Buscando tu ubicación…');
       const ubicacion = await pedirUbicacion();
@@ -51,6 +53,7 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
       }
     } catch (fallo) {
       setError((fallo as Error).message);
+      if (fallo instanceof ErrorUbicacion) setPasos(fallo.pasos);
     } finally {
       setPaso('');
     }
@@ -99,7 +102,10 @@ export function Registro({ evento, marca }: { evento: EventoPublico; marca: Conf
         <p className="nota">Si registras a otra persona, léele la autorización y márcala solo si está de acuerdo.</p>
         <button className="boton">{paso || 'Registrar asistencia'}</button>
       </fieldset>
-      <p role="alert" className="aviso error">{error}</p>
+      <div role="alert" className="aviso error">
+        {error}
+        {pasos.length > 0 && <ol>{pasos.map((texto) => <li key={texto}>{texto}</li>)}</ol>}
+      </div>
       <p className="nota">Al registrarte, el navegador pedirá tu ubicación para confirmar que estás en el evento.</p>
     </form>
   );
