@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { MdDelete, MdDownload, MdGroups, MdPersonAdd, MdPrint, MdRefresh, MdSearch } from 'react-icons/md';
+import { MdDelete, MdDownload, MdGroups, MdPersonAdd, MdPhotoCamera, MdPrint, MdRefresh, MdSearch, MdVisibility } from 'react-icons/md';
 import { api, type Asistente, type Configuracion, type Evento } from '../api';
 import { conFecha, descargarExcel } from '../excel';
 import { normalizar } from '../texto';
@@ -7,6 +7,8 @@ import { fechaCorta, fechaLarga, fechaYHora, hora } from '../fechas';
 import type { Acceso } from './Marco';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
+import { CampoFoto } from './CampoFoto';
+import { FichaAsistente, textoUbicacion } from './FichaAsistente';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Props {
@@ -15,8 +17,6 @@ interface Props {
   marca: Configuracion;
 }
 
-const ubicacion = (a: Asistente) => (a.ubicacion === 'manual' ? 'Registro manual' : `En el lugar, ${a.distanciaM} m`);
-
 export function Asistentes({ acceso, eventoId, marca }: Props) {
   const [eventos, setEventos] = useState<Evento[]>();
   const [asistentes, setAsistentes] = useState<Asistente[]>();
@@ -24,6 +24,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
   const [filtro, setFiltro] = useState('todos');
   const [agregando, setAgregando] = useState(false);
   const [porEliminar, setPorEliminar] = useState<Asistente>();
+  const [viendo, setViendo] = useState('');
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
 
@@ -71,10 +72,10 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
     if (!evento) return;
     await descargarExcel(
       conFecha(`Asistentes - ${evento.nombre}`, evento.inicia),
-      [['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Hora', 26], ['Ubicación', 22], ['Sin conexión', 14], ['Registros desde el mismo equipo', 20], ['Registrado por', 26]],
+      [['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Hora', 26], ['Ubicación', 22], ['Sin conexión', 14], ['Registros desde el mismo equipo', 20], ['Registrado por', 26], ['Fotografía', 12]],
       visibles.map((a) => [
-        a.nombre, a.documento, a.sexo, a.celular, a.correo, a.direccion, fechaYHora(a.hora), ubicacion(a),
-        a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor,
+        a.nombre, a.documento, a.sexo, a.celular, a.correo, a.direccion, fechaYHora(a.hora), textoUbicacion(a),
+        a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor, a.conFoto ? 'Sí' : 'No',
       ]),
     );
   };
@@ -130,12 +131,17 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
             <tbody>
               {visibles.map((a) => (
                 <tr key={a.id}>
-                  <th scope="row"><div className="persona"><Avatar nombre={a.nombre} /><span>{a.nombre}<small>Doc. {a.documento}, {a.sexo}</small></span></div></th>
+                  <th scope="row"><div className="persona"><Avatar nombre={a.nombre} /><span>{a.nombre}<small>Doc. {a.documento}, {a.sexo}</small>{a.conFoto && <small className="con-foto"><MdPhotoCamera />Con fotografía</small>}</span></div></th>
                   <td>{a.celular || 'Sin celular'}<small>{a.correo}</small></td>
                   <td>{a.direccion}</td>
                   <td>{hora(a.hora)}{a.sinConexion && <small>Sin internet, por revisar</small>}</td>
-                  <td>{ubicacion(a)}{a.ubicacion !== 'manual' && a.registradoPor && <small>En la mesa</small>}{!a.registradoPor && porEquipo[a.equipoId] > 1 && <small>{porEquipo[a.equipoId]} desde el mismo equipo</small>}</td>
-                  <td className="no-imprimir acciones"><button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button></td>
+                  <td>{textoUbicacion(a)}{a.ubicacion !== 'manual' && a.registradoPor && <small>En la mesa</small>}{!a.registradoPor && porEquipo[a.equipoId] > 1 && <small>{porEquipo[a.equipoId]} desde el mismo equipo</small>}</td>
+                  <td className="no-imprimir acciones">
+                    <div>
+                      <button className="boton-icono" title="Ver fotografía y datos" aria-label={`Ver fotografía y datos de ${a.nombre}`} onClick={() => setViendo(a.id)}><MdVisibility /></button>
+                      <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -143,6 +149,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
         )}
         {asistentes?.length === 0 && <div className="vacio"><MdGroups /><p>Todavía nadie se ha registrado en este evento.</p></div>}
       </section>
+      {viendo && <FichaAsistente lista={visibles} id={viendo} acceso={acceso} alElegir={setViendo} alCerrar={() => setViendo('')} />}
       {porEliminar && (
         <Confirmar
           titulo="Eliminar el registro"
@@ -167,6 +174,7 @@ interface ManualProps {
 
 function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
   const [datos, setDatos] = useState(PERSONA_VACIA);
+  const [foto, setFoto] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -175,7 +183,7 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
     setGuardando(true);
     setError('');
     try {
-      await api.agregarAsistente(evento.id, { ...datos, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
+      await api.agregarAsistente(evento.id, { ...datos, foto, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
       alGuardar();
     } catch (e) {
       setError(acceso.fallo(e));
@@ -187,7 +195,8 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
     <Dialogo titulo="Registro manual" ancho alCerrar={alCerrar}>
       <form onSubmit={guardar} className="campos">
         <div className="dialogo-cuerpo">
-          <p className="nota">Úsalo cuando a una persona presente le falle el GPS. Quedará marcado con tu correo.</p>
+          <p className="nota">Úsalo cuando una persona presente no pueda registrarse, por ejemplo si le falla el GPS. Quedará marcado con tu correo.</p>
+          {marca.usarFoto && evento.pideFoto && <CampoFoto foto={foto} cambiar={setFoto} trasera opcional />}
           <div className="rejilla"><CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} /></div>
           <label className="casilla">
             <input type="checkbox" required checked={datos.mayorDeEdad} onChange={(e) => setDatos({ ...datos, mayorDeEdad: e.target.checked })} />
@@ -195,7 +204,7 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
           </label>
           <label className="casilla">
             <input type="checkbox" required checked={datos.autoriza} onChange={(e) => setDatos({ ...datos, autoriza: e.target.checked })} />
-            <span>La persona escuchó y aceptó la autorización: {marca.textoAutorizacion}</span>
+            <span>La persona escuchó y aceptó la autorización: {marca.textoAutorizacion}{foto && ' También autorizó su fotografía.'}</span>
           </label>
           <p role="alert" className="aviso error">{error}</p>
         </div>

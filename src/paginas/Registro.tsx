@@ -6,6 +6,7 @@ import { leerIdentidad } from '../google';
 import { agregarPendiente, equipoId, esTemporal, verPendientes } from '../local';
 import { ErrorUbicacion, pedirUbicacion } from '../ubicacion';
 import { BotonGoogle } from './BotonGoogle';
+import { CampoFoto } from './CampoFoto';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Resultado {
@@ -24,7 +25,10 @@ interface Props {
 
 export function Registro({ evento, marca, mesa }: Props) {
   const [datos, setDatos] = useState(PERSONA_VACIA);
+  const [foto, setFoto] = useState('');
   const [codigo, setCodigo] = useState('');
+  // Una copia guardada antes de esta opción no la trae: esos eventos siempre pedían ubicación.
+  const pideUbicacion = evento.pideUbicacion !== false;
   const [paso, setPaso] = useState('');
   const [error, setError] = useState('');
   const [pasos, setPasos] = useState<string[]>([]);
@@ -41,13 +45,15 @@ export function Registro({ evento, marca, mesa }: Props) {
     e.preventDefault();
     setError('');
     setPasos([]);
+    if (evento.pideFoto && !foto) return setError('Falta tomar la fotografía. El botón está al comienzo del formulario.');
     try {
-      setPaso('Buscando tu ubicación…');
-      const ubicacion = await pedirUbicacion();
+      if (pideUbicacion) setPaso('Buscando tu ubicación…');
+      const ubicacion = pideUbicacion ? await pedirUbicacion() : {};
       setPaso('Enviando…');
       const registro: DatosRegistro = {
         ...datos,
         ...ubicacion,
+        ...(evento.pideFoto && { foto }),
         id: id.current,
         codigo: evento.codigo,
         codigoDictado: codigo,
@@ -80,6 +86,7 @@ export function Registro({ evento, marca, mesa }: Props) {
   const otraPersona = () => {
     id.current = crypto.randomUUID();
     setDatos(PERSONA_VACIA);
+    setFoto('');
     setResultado(undefined);
   };
 
@@ -118,6 +125,8 @@ export function Registro({ evento, marca, mesa }: Props) {
         </div>
       )}
       <fieldset disabled={Boolean(paso)}>
+        {/* Va primero: algunos celulares recargan la página al abrir la cámara y se perdería lo escrito. */}
+        {evento.pideFoto && <CampoFoto foto={foto} cambiar={setFoto} trasera={Boolean(mesa)} />}
         <CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
         {evento.pideCodigo && (
           <label>Código de la reunión
@@ -131,7 +140,7 @@ export function Registro({ evento, marca, mesa }: Props) {
         </label>
         <label className="casilla">
           <input type="checkbox" required checked={datos.autoriza} onChange={(e) => setDatos({ ...datos, autoriza: e.target.checked })} />
-          <span>{marca.textoAutorizacion}</span>
+          <span>{marca.textoAutorizacion}{evento.pideFoto && ' También autorizo que se tome y se guarde mi fotografía para el registro de este evento.'}</span>
         </label>
         <p className="nota">Si registras a otra persona, léele la autorización y márcala solo si está de acuerdo.</p>
         <button className="boton">{paso || 'Registrar asistencia'}</button>
@@ -140,7 +149,7 @@ export function Registro({ evento, marca, mesa }: Props) {
         {error}
         {pasos.length > 0 && <ol>{pasos.map((texto) => <li key={texto}>{texto}</li>)}</ol>}
       </div>
-      <p className="nota">Al registrarte, el navegador pedirá tu ubicación para confirmar que estás en el evento.</p>
+      {pideUbicacion && <p className="nota">Al registrarte, el navegador pedirá tu ubicación para confirmar que estás en el evento.</p>}
     </form>
   );
 }

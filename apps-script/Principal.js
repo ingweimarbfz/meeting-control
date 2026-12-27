@@ -16,6 +16,7 @@ const ACCIONES = {
   'eventos.guardar': { ejecutar: (datos, admin) => guardarEvento(datos, admin) },
   'eventos.cerrar': { ejecutar: (datos) => cerrarEvento(datos.id) },
   'asistentes.listar': { ejecutar: (datos) => listarAsistentes(datos.eventoId) },
+  'asistentes.foto': { ejecutar: (datos) => verFoto(datos.id) },
   'asistentes.agregar': { ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
   'asistentes.eliminar': { ejecutar: (datos) => eliminarAsistente(datos.id) },
   'administradores.listar': { ejecutar: () => listarAdministradores() },

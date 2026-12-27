@@ -13,6 +13,7 @@ function buscarEventoPorCodigo(codigo) {
 /** Nunca incluye quién se registró, el punto GPS ni el código que se dice en la reunión. */
 function verEventoPublico(codigo) {
   const evento = buscarEventoPorCodigo(codigo);
+  const pide = loQuePide(evento);
   return {
     codigo: evento.codigo,
     nombre: evento.nombre,
@@ -22,6 +23,8 @@ function verEventoPublico(codigo) {
     termina: evento.termina,
     estado: estadoEvento(evento, Date.now()),
     pideCodigo: Boolean(evento.codigo_dictado),
+    pideUbicacion: pide.ubicacion,
+    pideFoto: pide.foto,
     modo: modoDeRegistro(evento),
     maximoPorCelular: configuracionVigente().maximoPorCelular,
   };
@@ -57,12 +60,14 @@ function eventoParaPanel(evento, asistentes) {
     direccion: evento.direccion,
     inicia: evento.inicia,
     termina: evento.termina,
-    latitud: Number(evento.latitud),
-    longitud: Number(evento.longitud),
+    latitud: evento.latitud === '' ? null : Number(evento.latitud),
+    longitud: evento.longitud === '' ? null : Number(evento.longitud),
     radioM: Number(evento.radio_m),
     codigoDictado: String(evento.codigo_dictado || ''),
     responsable: evento.responsable || '',
     modoRegistro: evento.modo_registro || '',
+    pideUbicacion: evento.pide_ubicacion !== 'no',
+    pideFoto: evento.pide_foto === 'si',
     estado: estadoEvento(evento, Date.now()),
     asistentes,
   };
@@ -110,6 +115,10 @@ function cerrarEvento(id) {
 
 function validarEvento(datos) {
   const invalido = (mensaje) => errorApi('datos_invalidos', mensaje);
+  const conPunto = coordenadaValida(datos.latitud, 90) && coordenadaValida(datos.longitud, 180);
+  const conRadio = typeof datos.radioM === 'number' && datos.radioM >= 50 && datos.radioM <= 2000;
+  // Con la ubicación apagada en Configuración, el formulario no muestra el mapa.
+  const pideUbicacion = datos.pideUbicacion !== false && (configuracionVigente().usarUbicacion || conPunto);
   const evento = {
     nombre: textoCorto(datos.nombre, 100),
     tipo: textoCorto(datos.tipo, 60),
@@ -117,12 +126,14 @@ function validarEvento(datos) {
     direccion: textoCorto(datos.direccion, 150),
     inicia: textoCorto(datos.inicia, 40),
     termina: textoCorto(datos.termina, 40),
-    latitud: datos.latitud,
-    longitud: datos.longitud,
-    radio_m: datos.radioM,
+    latitud: conPunto ? datos.latitud : '',
+    longitud: conPunto ? datos.longitud : '',
+    radio_m: conRadio ? datos.radioM : 200,
     codigo_dictado: textoCorto(datos.codigoDictado, 10),
     responsable: textoCorto(datos.responsable, 100),
     modo_registro: ['abierto', 'mesa'].includes(datos.modoRegistro) ? datos.modoRegistro : '',
+    pide_ubicacion: pideUbicacion ? 'si' : 'no',
+    pide_foto: datos.pideFoto === true ? 'si' : 'no',
   };
   if (!evento.nombre) throw invalido('Escribe el nombre del evento.');
   if (!evento.responsable) throw invalido('Escribe el responsable del evento.');
@@ -133,12 +144,8 @@ function validarEvento(datos) {
   if (!(Date.parse(evento.inicia) < Date.parse(evento.termina))) {
     throw invalido('La hora de cierre debe ser posterior a la de inicio.');
   }
-  if (!coordenadaValida(evento.latitud, 90) || !coordenadaValida(evento.longitud, 180)) {
-    throw invalido('Indica el punto del evento.');
-  }
-  if (!(typeof evento.radio_m === 'number' && evento.radio_m >= 50 && evento.radio_m <= 2000)) {
-    throw invalido('El radio debe estar entre 50 y 2.000 metros.');
-  }
+  if (pideUbicacion && !conPunto) throw invalido('Indica el punto del evento.');
+  if (pideUbicacion && !conRadio) throw invalido('El radio debe estar entre 50 y 2.000 metros.');
   if (evento.codigo_dictado && !/^\d{4}$/.test(evento.codigo_dictado)) {
     throw invalido('El código de la reunión debe tener 4 números.');
   }

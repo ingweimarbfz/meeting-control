@@ -59,7 +59,11 @@ function guardarPendientes(pendientes: Pendiente[]) {
 }
 
 export function agregarPendiente(pendiente: Pendiente) {
-  guardarPendientes([...verPendientes(), pendiente]);
+  try {
+    guardarPendientes([...verPendientes(), pendiente]);
+  } catch {
+    throw new Error('Este celular ya no tiene espacio para guardar más registros sin internet. Busca señal y envía los que están pendientes.');
+  }
 }
 
 export function descartarPendiente(id: string) {
@@ -80,7 +84,7 @@ export function enviarPendientes(token?: string): Promise<void> {
         // Espera a que la persona de la mesa vuelva a entrar.
         if ((error as ErrorApi).codigo === 'sesion_invalida') continue;
         guardarPendientes(
-          verPendientes().map((p) => (p.registro.id === registro.id ? { ...p, rechazo: (error as Error).message } : p)),
+          verPendientes().map((p) => (p.registro.id === registro.id ? { ...p, registro: { ...registro, foto: undefined }, rechazo: (error as Error).message } : p)),
         );
       }
     }
