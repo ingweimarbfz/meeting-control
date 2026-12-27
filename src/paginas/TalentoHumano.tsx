@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MdDelete, MdDownload, MdEdit, MdPersonAdd, MdSearch, MdVisibility, MdWork } from 'react-icons/md';
-import { api, type Cargo, type DatosTrabajador, type Personal, type Requisito, type Trabajador } from '../api';
+import { api, type DatosTrabajador, type Personal, type Trabajador } from '../api';
 import { conFecha, descargarExcel } from '../excel';
-import { fechaCorta, fechaYHora } from '../fechas';
+import { dia, fechaYHora } from '../fechas';
 import { normalizar } from '../texto';
 import { Avatar } from './Avatar';
-import { describirVigencia } from './Cargos';
 import { CamposTerritorio, describirZona, TERRITORIO_VACIO } from './CamposTerritorio';
 import { Confirmar, Dialogo } from './Dialogo';
 import type { Acceso } from './Marco';
+import { Contratos, ESTADOS, EstadoDe, Soportes } from './Soportes';
 
 const TIPOS_DOCUMENTO = { CC: 'Cédula de ciudadanía', CE: 'Cédula de extranjería', PA: 'Pasaporte', PPT: 'Permiso por protección temporal' };
 const VACIO: DatosTrabajador = {
@@ -18,8 +18,6 @@ const VACIO: DatosTrabajador = {
 };
 
 const nombreDe = (p: DatosTrabajador) => `${p.nombres} ${p.apellidos}`;
-/** Una fecha sin hora, al mediodía de Colombia para que no cambie de día. */
-const dia = (fecha: string) => (fecha ? fechaCorta(`${fecha}T12:00:00-05:00`) : '');
 const buscar = (lista: { id: string; nombre: string }[], id: string) => lista.find((otro) => otro.id === id)?.nombre ?? '';
 
 interface Props {
@@ -34,7 +32,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
   const [cargoId, setCargoId] = useState('');
   const [jefeId, setJefeId] = useState('');
   const [estado, setEstado] = useState('Activo');
-  const [viendo, setViendo] = useState<Trabajador>();
+  const [viendo, setViendo] = useState<string>();
   const [editando, setEditando] = useState<Trabajador | 'nueva'>();
   const [porEliminar, setPorEliminar] = useState<Trabajador>();
   const [eliminando, setEliminando] = useState(false);
@@ -47,6 +45,12 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
     (!cargoId || p.cargoId === cargoId) && (!jefeId || p.jefeId === jefeId) && (!estado || p.estado === estado)
     && normalizar(`${nombreDe(p)} ${p.documento} ${p.celular} ${p.correo} ${p.profesion}`).includes(normalizar(busqueda.trim())));
   const falta = datos && [!datos.cargos.some((c) => c.activo) && 'un cargo', !datos.jefes.some((j) => j.activo) && 'un jefe'].filter(Boolean).join(' y ');
+
+  const abierta = personas.find((p) => p.id === viendo);
+  const actualizar = (persona: Trabajador) => setDatos((actual) => actual && {
+    ...actual,
+    personas: [...actual.personas.filter((otra) => otra.id !== persona.id), persona].sort((a, b) => nombreDe(a).localeCompare(nombreDe(b))),
+  });
 
   const eliminar = async (persona: Trabajador) => {
     setEliminando(true);
@@ -64,8 +68,8 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
 
   const descargar = () => descargarExcel(
     conFecha('Personal'),
-    [['Tipo de documento', 18], ['Documento', 16], ['Nombres', 22], ['Apellidos', 22], ['Cargo', 26], ['Jefe', 26], ['Estado', 12], ['Ingreso', 16], ['Celular', 16], ['Correo', 28], ['Nacimiento', 16], ['Sexo', 16], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Zona', 24], ['Nivel de estudios', 18], ['Profesión', 24], ['Institución', 28], ['EPS', 18], ['ARL', 18], ['Pensión', 18], ['Cesantías', 18], ['Contacto de emergencia', 26], ['Celular de emergencia', 20], ['Notas', 40]],
-    visibles.map((p) => [p.tipoDocumento, p.documento, p.nombres, p.apellidos, buscar(datos!.cargos, p.cargoId), buscar(datos!.jefes, p.jefeId), p.estado, dia(p.ingreso), p.celular, p.correo, dia(p.nacimiento), p.sexo, p.direccion, p.departamento, p.ciudad, describirZona(p), p.nivelEducativo, p.profesion, p.institucion, p.eps, p.arl, p.pension, p.cesantias, p.emergenciaNombre, p.emergenciaCelular, p.notas]),
+    [['Tipo de documento', 18], ['Documento', 16], ['Nombres', 22], ['Apellidos', 22], ['Cargo', 26], ['Jefe', 26], ['Estado', 12], ['Ingreso', 16], ['Contrato', 24], ['Estado del contrato', 18], ['Termina', 16], ['Cumplimiento', 14], ['Celular', 16], ['Correo', 28], ['Nacimiento', 16], ['Sexo', 16], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Zona', 24], ['Nivel de estudios', 18], ['Profesión', 24], ['Institución', 28], ['EPS', 18], ['ARL', 18], ['Pensión', 18], ['Cesantías', 18], ['Contacto de emergencia', 26], ['Celular de emergencia', 20], ['Notas', 40]],
+    visibles.map((p) => [p.tipoDocumento, p.documento, p.nombres, p.apellidos, buscar(datos!.cargos, p.cargoId), buscar(datos!.jefes, p.jefeId), p.estado, dia(p.ingreso), p.contrato.tipo, ESTADOS[p.contrato.estado][0], dia(p.contrato.termina), `${p.cumplimiento.porcentaje}%`, p.celular, p.correo, dia(p.nacimiento), p.sexo, p.direccion, p.departamento, p.ciudad, describirZona(p), p.nivelEducativo, p.profesion, p.institucion, p.eps, p.arl, p.pension, p.cesantias, p.emergenciaNombre, p.emergenciaCelular, p.notas]),
   ).catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true));
 
   return (
@@ -117,18 +121,19 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
             {!visibles.length && <p className="vacio">Ninguna persona coincide con los filtros.</p>}
             {visibles.length > 0 && (
               <table>
-                <thead><tr><th>Persona</th><th>Cargo</th><th>Jefe</th><th>Contacto</th><th>Estado</th><th className="acciones">Acciones</th></tr></thead>
+                <thead><tr><th>Persona</th><th>Cargo y jefe</th><th>Contacto</th><th>Contrato</th><th>Requisitos</th><th>Estado</th><th className="acciones">Acciones</th></tr></thead>
                 <tbody>
                   {visibles.map((p) => (
                     <tr key={p.id}>
                       <th scope="row"><div className="persona"><Avatar nombre={`${p.nombres[0]} ${p.apellidos}`} /><span>{nombreDe(p)}<small>{p.tipoDocumento} {p.documento}</small></span></div></th>
-                      <td>{buscar(datos.cargos, p.cargoId)}{p.ingreso && <small>Desde el {dia(p.ingreso)}</small>}</td>
-                      <td>{buscar(datos.jefes, p.jefeId)}</td>
+                      <td>{buscar(datos.cargos, p.cargoId)}<small>{buscar(datos.jefes, p.jefeId)}</small></td>
                       <td>{p.celular || 'Sin celular'}<small>{p.correo}</small></td>
+                      <td><EstadoDe estado={p.contrato.estado} />{p.contrato.termina && <small>Hasta el {dia(p.contrato.termina)}</small>}</td>
+                      <td>Cumple {p.cumplimiento.porcentaje}%<small>{p.cumplimiento.cumplidos} de {p.cumplimiento.obligatorios} al día</small></td>
                       <td><span className={`estado ${p.estado === 'Activo' ? 'abierto' : ''}`}>{p.estado}</span></td>
                       <td className="acciones">
                         <div>
-                          <button className="boton-icono" title="Ver hoja de vida" aria-label={`Ver la hoja de vida de ${nombreDe(p)}`} onClick={() => setViendo(p)}><MdVisibility /></button>
+                          <button className="boton-icono" title="Ver hoja de vida" aria-label={`Ver la hoja de vida de ${nombreDe(p)}`} onClick={() => setViendo(p.id)}><MdVisibility /></button>
                           {acceso.editar && <button className="boton-icono" title="Editar" aria-label={`Editar a ${nombreDe(p)}`} onClick={() => setEditando(p)}><MdEdit /></button>}
                           {puedeEliminar && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${nombreDe(p)}`} onClick={() => setPorEliminar(p)}><MdDelete /></button>}
                         </div>
@@ -141,7 +146,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
           </section>
         </>
       )}
-      {viendo && <Ficha persona={viendo} datos={datos!} alCerrar={() => setViendo(undefined)} />}
+      {abierta && <Ficha persona={abierta} datos={datos!} acceso={acceso} alCambiar={actualizar} alCerrar={() => setViendo(undefined)} />}
       {editando && (
         <Formulario
           persona={editando === 'nueva' ? undefined : editando}
@@ -149,10 +154,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
           alGuardar={(persona) => {
-            setDatos((actual) => actual && {
-              ...actual,
-              personas: [...actual.personas.filter((otra) => otra.id !== persona.id), persona].sort((a, b) => nombreDe(a).localeCompare(nombreDe(b))),
-            });
+            actualizar(persona);
             setEditando(undefined);
             acceso.avisar(`Guardaste la hoja de vida de ${nombreDe(persona)}.`);
           }}
@@ -161,7 +163,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
       {porEliminar && (
         <Confirmar
           titulo="Eliminar la hoja de vida"
-          texto={`Se borrarán todos los datos de ${nombreDe(porEliminar)}. No se puede deshacer. Si solo dejó de trabajar, edítala y ponla como Inactivo.`}
+          texto={`Se borrarán todos los datos, los contratos y los soportes de ${nombreDe(porEliminar)}. No se puede deshacer. Si solo dejó de trabajar, edítala y ponla como Inactivo.`}
           accion="Eliminar"
           ocupado={eliminando}
           alAceptar={() => eliminar(porEliminar)}
@@ -172,41 +174,48 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
   );
 }
 
-/** Los requisitos activos que se exigen a todos y los que añade su cargo. */
-export function requisitosDe(cargo: Cargo | undefined, requisitos: Requisito[]) {
-  return requisitos
-    .filter((r) => r.activo && (r.todos || cargo?.requisitos[r.id]))
-    .map((r) => ({ ...r, obligatorio: r.todos || cargo?.requisitos[r.id] === 'obligatorio' }));
+const PESTANAS = { datos: 'Datos', contratos: 'Contratos', soportes: 'Requisitos y soportes' };
+
+interface FichaProps {
+  persona: Trabajador;
+  datos: Personal;
+  acceso: Acceso;
+  alCambiar: (persona: Trabajador) => void;
+  alCerrar: () => void;
 }
 
-function Ficha({ persona: p, datos, alCerrar }: { persona: Trabajador; datos: Personal; alCerrar: () => void }) {
-  const cargo = datos.cargos.find((c) => c.id === p.cargoId);
+function Ficha({ persona: p, datos, acceso, alCambiar, alCerrar }: FichaProps) {
+  const [pestana, setPestana] = useState<keyof typeof PESTANAS>('datos');
   const secciones: [string, [string, string][]][] = [
-    ['Vinculación', [['Cargo', cargo?.nombre ?? ''], ['Jefe', buscar(datos.jefes, p.jefeId)], ['Fecha de ingreso', dia(p.ingreso)], ['Estado', p.estado]]],
+    ['Vinculación', [['Cargo', buscar(datos.cargos, p.cargoId)], ['Jefe', buscar(datos.jefes, p.jefeId)], ['Fecha de ingreso', dia(p.ingreso)], ['Estado', p.estado]]],
     ['Datos personales', [['Documento', `${p.tipoDocumento} ${p.documento}`], ['Fecha de nacimiento', dia(p.nacimiento)], ['Sexo', p.sexo], ['Celular', p.celular], ['Correo', p.correo], ['Residencia', [p.direccion, describirZona(p), p.ciudad, p.departamento].filter(Boolean).join(', ')]]],
     ['Estudios', [['Nivel', p.nivelEducativo], ['Profesión u oficio', p.profesion], ['Institución', p.institucion]]],
     ['Seguridad social', [['EPS', p.eps], ['ARL', p.arl], ['Pensión', p.pension], ['Cesantías', p.cesantias]]],
     ['Contacto de emergencia', [['Nombre', p.emergenciaNombre], ['Celular', p.emergenciaCelular]]],
   ];
   if (p.notas) secciones.push(['Notas', [['Observaciones', p.notas]]]);
+  const seccion = { persona: p, datos, acceso, alCambiar };
   return (
     <Dialogo titulo={nombreDe(p)} ancho alCerrar={alCerrar}>
       <div className="dialogo-cuerpo hoja-de-vida">
-        {secciones.map(([titulo, campos]) => (
-          <section key={titulo}>
-            <h3>{titulo}</h3>
-            <dl>{campos.map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{valor || 'Sin dato'}</dd></div>)}</dl>
-          </section>
-        ))}
-        <section>
-          <h3>Requisitos de su cargo</h3>
-          <ul className="modulos">
-            {requisitosDe(cargo, datos.requisitos).map((r) => (
-              <li key={r.id}><span><strong>{r.nombre}</strong><small>{r.seccion}, {describirVigencia(r.meses).toLowerCase()}</small></span><span className={`estado ${r.obligatorio ? 'programado' : ''}`}>{r.obligatorio ? 'Obligatorio' : 'Opcional'}</span></li>
+        <div className="selector" role="group" aria-label="Qué ver">
+          {(Object.keys(PESTANAS) as (keyof typeof PESTANAS)[]).map((otra) => (
+            <button key={otra} type="button" aria-pressed={otra === pestana} onClick={() => setPestana(otra)}>{PESTANAS[otra]}</button>
+          ))}
+        </div>
+        {pestana === 'contratos' && <Contratos {...seccion} />}
+        {pestana === 'soportes' && <Soportes {...seccion} />}
+        {pestana === 'datos' && (
+          <>
+            {secciones.map(([titulo, campos]) => (
+              <section key={titulo}>
+                <h3>{titulo}</h3>
+                <dl>{campos.map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{valor || 'Sin dato'}</dd></div>)}</dl>
+              </section>
             ))}
-          </ul>
-        </section>
-        <p className="nota">Último cambio: {p.actualizadoPor}, {fechaYHora(p.actualizadoEn)}</p>
+            <p className="nota">Último cambio: {p.actualizadoPor}, {fechaYHora(p.actualizadoEn)}</p>
+          </>
+        )}
       </div>
     </Dialogo>
   );

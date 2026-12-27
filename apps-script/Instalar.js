@@ -41,6 +41,7 @@ function instalar() {
   repartirEnListas();
   darCodigosAListas();
   crearRequisitosIniciales();
+  carpetaDeArchivos();
 
   console.log('Hoja de cálculo: ' + libro.getUrl());
   if (!propiedades.getProperty('GOOGLE_CLIENT_ID')) {

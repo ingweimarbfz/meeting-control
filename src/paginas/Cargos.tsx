@@ -155,8 +155,8 @@ interface VentanaProps<T> {
   children: ReactNode;
 }
 
-/** Lo que comparten los tres formularios: guardar, mostrar el error y cerrar. */
-function Ventana<T>({ titulo, acceso, guardar, alGuardar, alCerrar, children }: VentanaProps<T>) {
+/** Lo que comparten los formularios de Talento Humano: guardar, mostrar el error y cerrar. */
+export function Ventana<T>({ titulo, acceso, guardar, alGuardar, alCerrar, children }: VentanaProps<T>) {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const enviar = async (e: FormEvent) => {

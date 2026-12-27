@@ -140,6 +140,9 @@ function eliminarRequisito(id) {
     if (leerFilas('Cargos').some((fila) => requisitosDeCargo(fila)[id])) {
       throw errorApi('en_uso', 'Hay cargos que piden este requisito. Quítalo de ellos o desactívalo.');
     }
+    if (leerFilas('Soportes').some((fila) => fila.requisito_id === id)) {
+      throw errorApi('en_uso', 'Hay personas con soportes de este requisito. Desactívalo para que no se pida más.');
+    }
     eliminarFila('Requisitos', id);
     return { id };
   });

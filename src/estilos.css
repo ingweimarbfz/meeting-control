@@ -293,6 +293,14 @@ input[type='color'] { padding: 4px; }
 .hoja-de-vida dt { font-size: 12px; color: var(--suave); }
 .hoja-de-vida dd { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 
+.seccion-titulo { margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.hoja-de-vida .seccion-titulo h3 { margin: 0; }
+.anexos li { flex-wrap: wrap; }
+.anexos li > span:first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
+.anexos small { display: block; }
+.anexos .acciones-anexo { flex: none; display: flex; gap: 4px; }
+.verificado { color: var(--bien); }
+
 /* Toast y notificaciones */
 .toast {
   position: fixed; inset: auto 24px 24px auto; z-index: 200; max-width: min(420px, calc(100vw - 24px)); margin: 0; padding: 12px 16px; border: 0; border-radius: 10px;

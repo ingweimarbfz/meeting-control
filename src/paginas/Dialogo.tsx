@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type SyntheticEvent } from 'react';
 import { MdClose } from 'react-icons/md';
 
 interface Props {
@@ -11,8 +11,14 @@ interface Props {
 export function Dialogo({ titulo, ancho, alCerrar, children }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
   useEffect(() => dialogo.current?.showModal(), []);
+  // También llegan aquí el «cancel» de una ventana interior y el de elegir un archivo.
+  const alCancelar = (e: SyntheticEvent) => {
+    if (e.target !== dialogo.current) return;
+    e.preventDefault();
+    alCerrar();
+  };
   return (
-    <dialog ref={dialogo} className={ancho ? 'dialogo ancho' : 'dialogo'} aria-label={titulo} onCancel={(e) => { e.preventDefault(); alCerrar(); }}>
+    <dialog ref={dialogo} className={ancho ? 'dialogo ancho' : 'dialogo'} aria-label={titulo} onCancel={alCancelar}>
       <header>
         <h2>{titulo}</h2>
         <button type="button" className="boton-icono" aria-label="Cerrar ventana" onClick={alCerrar}><MdClose /></button>
