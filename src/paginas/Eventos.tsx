@@ -128,11 +128,13 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
     direccion: evento?.direccion ?? '',
     inicia: evento ? aCampo(evento.inicia) : '',
     termina: evento ? aCampo(evento.termina) : '',
-    punto: evento ? `${evento.latitud}, ${evento.longitud}` : '',
+    punto: evento && evento.latitud !== null && evento.longitud !== null ? escribirPunto({ latitud: evento.latitud, longitud: evento.longitud }) : '',
     radioM: evento?.radioM ?? 200,
     codigoDictado: evento?.codigoDictado ?? '',
     responsable: evento?.responsable ?? '',
     modoRegistro: evento?.modoRegistro ?? '',
+    pideUbicacion: evento?.pideUbicacion ?? true,
+    pideFoto: evento?.pideFoto ?? false,
   }));
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
@@ -155,12 +157,16 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
   };
 
   const punto = leerPunto(datos.punto);
+  // Lo apagado en Configuración no se ofrece en el evento.
+  const conUbicacion = marca.usarUbicacion && datos.pideUbicacion;
+  const conFoto = marca.usarFoto && datos.pideFoto;
+  const cercano = otros.find((otro) => otro.latitud !== null);
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!punto) return setError('Marca el punto del evento en el mapa.');
+    if (conUbicacion && !punto) return setError('Marca el punto del evento en el mapa.');
     const { punto: _punto, ...resto } = datos;
-    const envio: DatosEvento = { ...resto, ...punto, id: evento?.id, inicia: deCampo(datos.inicia), termina: deCampo(datos.termina) };
+    const envio: DatosEvento = { ...resto, latitud: punto?.latitud ?? null, longitud: punto?.longitud ?? null, id: evento?.id, inicia: deCampo(datos.inicia), termina: deCampo(datos.termina) };
     setOcupado('Guardando…');
     try {
       alGuardar(await api.guardarEvento(envio, acceso.token));
@@ -216,11 +222,31 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
             <input type="datetime-local" required value={datos.termina} onChange={(e) => cambiar({ termina: e.target.value })} />
           </label>
         </div>
-        <fieldset>
+        {(marca.usarUbicacion || marca.usarFoto) && (
+          <fieldset className="pide">
+            <legend>Qué se pide al registrarse</legend>
+            {marca.usarUbicacion && (
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.pideUbicacion} onChange={(e) => cambiar({ pideUbicacion: e.target.checked })} />
+                <span><strong>Ubicación (coordenadas)</strong><small>Comprueba que la persona esté en el lugar del evento.</small></span>
+              </label>
+            )}
+            {marca.usarFoto && (
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.pideFoto} onChange={(e) => cambiar({ pideFoto: e.target.checked })} />
+                <span><strong>Fotografía</strong><small>Cada persona se toma una foto. Solo la ven los administradores.</small></span>
+              </label>
+            )}
+          </fieldset>
+        )}
+        {!conUbicacion && !conFoto && (
+          <p className="aviso-ojo">Este evento no pide ubicación ni fotografía: quien tenga el enlace podrá registrarse desde cualquier lugar durante el horario. Un código de la reunión ayuda a evitarlo.</p>
+        )}
+        {conUbicacion && <fieldset>
           <legend>Punto del evento</legend>
           <Mapa
             punto={punto}
-            cerca={otros[0]}
+            cerca={cercano && { latitud: cercano.latitud!, longitud: cercano.longitud! }}
             radio={datos.radioM}
             alElegir={(elegido, lugar) => setDatos((actual) => ({
               ...actual,
@@ -236,11 +262,13 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
             </label>
             <button type="button" className="boton-claro al-pie" disabled={Boolean(ocupado)} onClick={usarUbicacion}><MdMyLocation />Usar mi ubicación actual</button>
           </div>
-        </fieldset>
+        </fieldset>}
         <div className="fila">
-          <label>Radio permitido (metros)
-            <input type="number" required min={50} max={2000} step={10} value={datos.radioM} onChange={(e) => cambiar({ radioM: e.target.valueAsNumber })} />
-          </label>
+          {conUbicacion && (
+            <label>Radio permitido (metros)
+              <input type="number" required min={50} max={2000} step={10} value={datos.radioM} onChange={(e) => cambiar({ radioM: e.target.valueAsNumber })} />
+            </label>
+          )}
           <label><span>Código de la reunión <small>(opcional)</small></span>
             <input inputMode="numeric" pattern="\d{4}" maxLength={4} title="4 números" placeholder="Sin código" value={datos.codigoDictado} onChange={(e) => cambiar({ codigoDictado: e.target.value })} />
             <small>4 números que se dicen en voz alta y se piden al registrarse.</small>
@@ -254,6 +282,12 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
       </form>
     </main>
   );
+}
+
+function textoAfiche(ubicacion: boolean, foto: boolean) {
+  const pasos = ['Escanea con la cámara de tu celular', ubicacion && 'permite la ubicación', foto && 'tómate la foto'].filter(Boolean);
+  const ultimo = pasos.pop();
+  return pasos.length ? `${pasos.join(', ')} y ${ultimo}` : `${ultimo} y llena tus datos`;
 }
 
 function Afiche({ evento, marca, alVolver }: { evento: Evento; marca: Configuracion; alVolver: () => void }) {
@@ -282,7 +316,7 @@ function Afiche({ evento, marca, alVolver }: { evento: Evento; marca: Configurac
       <article className="afiche">
         <Marca marca={marca} />
         <h2>Registra tu asistencia</h2>
-        <p>Escanea con la cámara de tu celular y permite la ubicación</p>
+        <p>{textoAfiche(marca.usarUbicacion && evento.pideUbicacion, marca.usarFoto && evento.pideFoto)}</p>
         {qr && <img src={qr} alt={`Código QR para registrarse en ${evento.nombre}`} />}
         <strong>{evento.nombre}</strong>
         <p>{fechaLarga(evento.inicia)} a {hora(evento.termina)}<br />{evento.lugar}</p>

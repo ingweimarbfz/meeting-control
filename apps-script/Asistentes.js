@@ -16,10 +16,13 @@ function registrarAsistencia(datos, token) {
   const capturado = Date.parse(datos.capturadoEn);
   const sinConexion = ahora - capturado > 2 * 60000;
   exigirHorario(evento, ahora, sinConexion ? capturado : ahora);
-  const distancia = exigirUbicacion(evento, datos);
+  const pide = loQuePide(evento);
+  const ubicacion = pide.ubicacion ? exigirUbicacion(evento, datos) : { ubicacion_estado: 'sin_pedir' };
   if (evento.codigo_dictado && textoCorto(datos.codigoDictado, 10) !== String(evento.codigo_dictado)) {
     throw errorApi('codigo_incorrecto', 'El código de la reunión no es correcto. Pídelo al organizador.');
   }
+
+  const foto = pide.foto ? validarFoto(datos.foto) : '';
 
   // En la mesa un mismo equipo registra a todos.
   const maximo = mesa ? 0 : configuracionVigente().maximoPorCelular;
@@ -28,13 +31,9 @@ function registrarAsistencia(datos, token) {
 
   return guardarAsistente(
     evento,
-    Object.assign(persona, {
+    Object.assign(persona, ubicacion, {
       id,
-      latitud: datos.latitud,
-      longitud: datos.longitud,
-      precision_m: Math.round(datos.precision),
-      distancia_m: Math.round(distancia),
-      ubicacion_estado: 'en_sitio',
+      foto,
       hora_dispositivo: Number.isNaN(capturado) ? '' : new Date(capturado).toISOString(),
       sin_conexion: sinConexion ? 'si' : 'no',
       equipo_id: equipo,
@@ -51,6 +50,8 @@ function agregarAsistente(datos, admin) {
     evento,
     Object.assign(validarPersona(datos), {
       id: Utilities.getUuid(),
+      // Al agregar a mano la fotografía es opcional.
+      foto: loQuePide(evento).foto && datos.foto ? validarFoto(datos.foto) : '',
       ubicacion_estado: 'manual',
       sin_conexion: 'no',
       registrado_por: admin.correo,
@@ -118,7 +119,9 @@ function guardarLote(propia, cache) {
   [propia].concat(ajenas).forEach((solicitud) => {
     respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolver(solicitud, filas));
   });
-  agregarFilas('Asistentes', filas.slice(guardadas));
+  const nuevas = filas.slice(guardadas);
+  guardarFotos(nuevas.filter((fila) => fila.foto));
+  agregarFilas('Asistentes', nuevas);
   // Nadie recibe una confirmación antes de que su registro esté en la hoja.
   SpreadsheetApp.flush();
   cache.putAll(respuestas, SEGUNDOS_EN_COLA);
@@ -164,7 +167,13 @@ function exigirUbicacion(evento, datos) {
       ? errorApi('gps_impreciso', 'La señal de GPS es débil. Acércate a una ventana o sal un momento e intenta de nuevo.')
       : errorApi('fuera_del_lugar', 'No estás en el lugar del evento. Si crees que es un error, pide ayuda al organizador.');
   }
-  return distancia;
+  return {
+    latitud: datos.latitud,
+    longitud: datos.longitud,
+    precision_m: Math.round(precision),
+    distancia_m: Math.round(distancia),
+    ubicacion_estado: 'en_sitio',
+  };
 }
 
 function distanciaEnMetros(lat1, lon1, lat2, lon2) {
@@ -214,11 +223,13 @@ function listarAsistentes(eventoId) {
       sinConexion: fila.sin_conexion === 'si',
       equipoId: fila.equipo_id,
       registradoPor: fila.registrado_por,
+      conFoto: Boolean(fila.foto_libro),
     }));
 }
 
 function eliminarAsistente(id) {
   return conBloqueo(() => {
+    eliminarFoto(leerFilas('Asistentes').find((fila) => fila.id === id));
     eliminarFila('Asistentes', id);
     return { id };
   });

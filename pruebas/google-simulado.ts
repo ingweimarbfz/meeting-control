@@ -23,8 +23,9 @@ class Hoja {
   deleteRow(numero: number) { this.filas.splice(numero - 1, 1); }
   setFrozenRows() {}
   getDataRange() { return { getValues: () => this.filas.map((f) => [...f]) }; }
-  getRange(fila: number, columna: number) {
+  getRange(fila: number, columna: number, altas = 1, anchas = 1) {
     const rango = {
+      getValues: () => Array.from({ length: altas }, (_f, i) => Array.from({ length: anchas }, (_c, j) => this.filas[fila - 1 + i]?.[columna - 1 + j] ?? '')),
       setNumberFormat: () => rango,
       setFontWeight: () => rango,
       setValues: (valores: unknown[][]) => {
@@ -55,6 +56,14 @@ export function crearServidor() {
   const hojas = new Map<string, Hoja>();
   const estado = { consultasDeLlaves: 0, cupoDeCorreos: 100, fallaElCorreo: false };
   const correos: Correo[] = [];
+  /** Libros de fotografías, por id. */
+  const librosDeFotos = new Map<string, Hoja>();
+  const abrir = (id: string) => {
+    if (id === 'libro') return libro;
+    const hojaFotos = librosDeFotos.get(id);
+    if (!hojaFotos) throw new Error('Documento no encontrado');
+    return { getId: () => id, getSheets: () => [hojaFotos] };
+  };
   const libro = {
     getId: () => 'libro',
     getUrl: () => 'https://docs.google.com/spreadsheets/d/libro',
@@ -76,7 +85,16 @@ export function crearServidor() {
       removeAll: (claves: string[]) => claves.forEach((k) => cache.delete(k)),
     }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    SpreadsheetApp: { create: () => libro, openById: () => libro, flush() {} },
+    SpreadsheetApp: {
+      create: (nombre: string) => {
+        if (!nombre.includes('fotografías')) return libro;
+        const id = `fotos-${librosDeFotos.size + 1}`;
+        librosDeFotos.set(id, new Hoja(nombre));
+        return abrir(id);
+      },
+      openById: abrir,
+      flush() {},
+    },
     Session: { getEffectiveUser: () => ({ getEmail: () => DUENO }) },
     UrlFetchApp: { fetch: () => { estado.consultasDeLlaves++; return { getContentText: () => jwks }; } },
     MailApp: {
@@ -112,6 +130,7 @@ export function crearServidor() {
     estado,
     correos,
     hojas,
+    librosDeFotos,
     instalar: servidor.instalar,
     cache,
     recibir,

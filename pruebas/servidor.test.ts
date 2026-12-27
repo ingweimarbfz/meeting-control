@@ -15,6 +15,8 @@ const valida = {
   colorBotones: '#14202B',
   textoAutorizacion: 'Autorizo el registro.',
   textoListados: 'Autorizo el listado.',
+  usarUbicacion: true,
+  usarFoto: true,
   modoRegistro: 'abierto',
   maximoPorCelular: 0,
 };
@@ -30,9 +32,9 @@ describe('instalar', () => {
     eventos.filas = eventos.filas.map((fila) => fila.slice(0, 14));
     servidor.pedir('configuracion.guardar', { ...valida, colorPrincipal: '#0B6068' }, crearToken());
     servidor.instalar();
-    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro']);
+    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto']);
     const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
-    expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '' });
+    expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '', pideUbicacion: true, pideFoto: false });
     expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
   });
   it('se detiene si alguien movió las columnas', () => {
@@ -135,7 +137,7 @@ const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.r
 const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
 
 describe('permisos', () => {
-  it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar',
+  it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
@@ -151,7 +153,7 @@ describe('eventos', () => {
     const { datos } = servidor.pedir('evento.ver', { codigo: ` ${evento.codigo.toLowerCase()} ` });
     expect(datos).toEqual({
       codigo: evento.codigo, nombre: 'Encuentro', lugar: 'Salón', direccion: 'Calle 5',
-      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, modo: 'abierto', maximoPorCelular: 0,
+      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, pideUbicacion: true, pideFoto: false, modo: 'abierto', maximoPorCelular: 0,
     });
   });
   it.each(['', 'NOEXISTE', undefined])('avisa cuando el código es %s', (codigo) => {
@@ -629,5 +631,107 @@ describe('correo de ingreso', () => {
     expect(codigoDe(invitar())).toBe('correo_fallido');
     servidor.estado.cupoDeCorreos = 0;
     expect(codigoDe(invitar())).toBe('sin_cupo');
+  });
+});
+
+describe('ubicación y fotografía', () => {
+  const FOTO = 'data:image/jpeg;base64,/9j/AAAA';
+  const SIN_GPS = { latitud: undefined, longitud: undefined, precision: undefined };
+  const configurar = (cambios = {}) => servidor.pedir('configuracion.guardar', { ...valida, ...cambios }, crearToken());
+  const verEvento = (codigo: string) => servidor.pedir('evento.ver', { codigo }).datos;
+  const verFoto = (id: string) => servidor.pedir('asistentes.foto', { id }, crearToken());
+  const enHojas = () => [...servidor.librosDeFotos.values()].flatMap((h) => h.filas);
+
+  it.each([
+    [true, true], [true, false], [false, true], [false, false],
+  ])('el evento pide solo lo elegido: ubicación %s, fotografía %s', (pideUbicacion, pideFoto) => {
+    const evento = crearEvento({ pideUbicacion, pideFoto });
+    expect(verEvento(evento.codigo)).toMatchObject({ pideUbicacion, pideFoto });
+    const completo = { foto: FOTO, ...(!pideUbicacion && SIN_GPS) };
+    expect(codigoDe(registrar(evento.codigo, { ...completo, ...SIN_GPS }))).toBe(pideUbicacion ? 'sin_ubicacion' : undefined);
+    expect(codigoDe(registrar(evento.codigo, { ...completo, foto: undefined, documento: '2222' }))).toBe(pideFoto ? 'sin_foto' : undefined);
+    expect(registrar(evento.codigo, { ...completo, documento: '3333' }).ok).toBe(true);
+    expect(listar(evento.id).at(-1)).toMatchObject({ conFoto: pideFoto, ubicacion: pideUbicacion ? 'en_sitio' : 'sin_pedir' });
+  });
+  it('no guarda lo que el evento no pidió', () => {
+    const evento = crearEvento({ pideUbicacion: false });
+    registrar(evento.codigo, { foto: FOTO });
+    const [columnas, fila] = servidor.hojas.get('Asistentes')!.filas;
+    for (const columna of ['latitud', 'longitud', 'distancia_m', 'foto_libro']) expect(fila[columnas.indexOf(columna)]).toBe('');
+    expect(enHojas()).toEqual([]);
+  });
+  it('lo apagado en Configuración no se pide, ni en eventos ya creados, y vuelve al encenderlo', () => {
+    const { codigo } = crearEvento({ pideFoto: true });
+    configurar({ usarUbicacion: false, usarFoto: false });
+    expect(verEvento(codigo)).toMatchObject({ pideUbicacion: false, pideFoto: false });
+    expect(registrar(codigo, SIN_GPS).ok).toBe(true);
+    configurar();
+    expect(verEvento(codigo)).toMatchObject({ pideUbicacion: true, pideFoto: true });
+  });
+  it('el punto del mapa solo es obligatorio si se pide ubicación', () => {
+    const sinPunto = nuevoEvento({ latitud: null, longitud: null });
+    const guardar = (cambios = {}) => servidor.pedir('eventos.guardar', { ...sinPunto, ...cambios }, crearToken());
+    expect(codigoDe(guardar())).toBe('datos_invalidos');
+    expect(guardar({ pideUbicacion: false }).datos).toMatchObject({ latitud: null, longitud: null, pideUbicacion: false });
+    // Con la ubicación apagada en general, el formulario no la muestra; al encenderla el evento sigue sin pedirla.
+    configurar({ usarUbicacion: false });
+    const { codigo } = guardar().datos;
+    configurar();
+    expect(verEvento(codigo).pideUbicacion).toBe(false);
+  });
+  it('solo un administrador ve la fotografía, y se borra con la persona', () => {
+    const evento = crearEvento({ pideFoto: true });
+    registrar(evento.codigo, { foto: FOTO });
+    registrar(evento.codigo, { foto: `${FOTO}BBBB`, documento: '2222' });
+    const [una, otra] = listar(evento.id);
+    expect(JSON.stringify(una)).not.toContain('base64');
+    expect(codigoDe(servidor.pedir('asistentes.foto', { id: una.id }))).toBe('sesion_invalida');
+    expect(verFoto(otra.id).datos).toEqual({ foto: `${FOTO}BBBB` });
+    servidor.pedir('asistentes.eliminar', { id: una.id }, crearToken());
+    expect(enHojas()).toEqual([[otra.id, `${FOTO}BBBB`]]);
+    expect(verFoto(otra.id).ok).toBe(true);
+    expect(codigoDe(verFoto(una.id))).toBe('no_existe');
+  });
+  it('al apagarlas en Configuración, lo ya guardado se sigue viendo', () => {
+    const evento = crearEvento({ pideFoto: true });
+    registrar(evento.codigo, { foto: FOTO });
+    configurar({ usarUbicacion: false, usarFoto: false });
+    const [una] = listar(evento.id);
+    expect(una).toMatchObject({ conFoto: true, ubicacion: 'en_sitio', distanciaM: 0 });
+    expect(verFoto(una.id).datos).toEqual({ foto: FOTO });
+  });
+  it('un reintento o un documento repetido no guardan otra fotografía', () => {
+    const { codigo } = crearEvento({ pideFoto: true });
+    const id = randomUUID();
+    registrar(codigo, { id, foto: FOTO });
+    expect(registrar(codigo, { id, foto: FOTO }).datos.numero).toBe(1);
+    expect(codigoDe(registrar(codigo, { foto: FOTO }))).toBe('ya_registrado');
+    expect(enHojas()).toHaveLength(1);
+  });
+  it.each([
+    ['que no es imagen', 'data:text/html;base64,AAAA'],
+    ['muy pesada', `data:image/jpeg;base64,${'A'.repeat(45000)}`],
+    ['que no es texto', 5],
+  ])('rechaza una fotografía %s', (_caso, foto) => {
+    expect(codigoDe(registrar(crearEvento({ pideFoto: true }).codigo, { foto }))).toBe('datos_invalidos');
+  });
+  it('empieza otro libro cuando el actual se llena o alguien lo borra', () => {
+    const { id, codigo } = crearEvento({ pideFoto: true });
+    registrar(codigo, { foto: FOTO, documento: '1111' });
+    servidor.librosDeFotos.get('fotos-1')!.filas.push(...Array.from({ length: 500 }, () => ['x', 'x']));
+    registrar(codigo, { foto: FOTO, documento: '2222' });
+    expect([...servidor.librosDeFotos.keys()]).toEqual(['fotos-1', 'fotos-2']);
+    servidor.librosDeFotos.delete('fotos-2');
+    expect(registrar(codigo, { foto: FOTO, documento: '3333' }).ok).toBe(true);
+    const [primera, segunda, tercera] = listar(id);
+    expect([primera, segunda, tercera].map((a) => verFoto(a.id).ok)).toEqual([true, false, true]);
+    expect(servidor.pedir('asistentes.eliminar', { id: segunda.id }, crearToken()).ok).toBe(true);
+  });
+  it('en el registro manual la fotografía es opcional', () => {
+    const { id } = crearEvento({ pideFoto: true });
+    const agregar = (cambios = {}) => servidor.pedir('asistentes.agregar', { ...persona('', cambios), eventoId: id }, crearToken());
+    expect(agregar().ok).toBe(true);
+    agregar({ documento: '2222', foto: FOTO });
+    expect(listar(id).map((a: { conFoto: boolean }) => a.conFoto)).toEqual([false, true]);
   });
 });

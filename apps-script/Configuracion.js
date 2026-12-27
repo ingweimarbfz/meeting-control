@@ -15,6 +15,9 @@ const CONFIGURACION_INICIAL = {
     'Autorizo que mis datos de contacto se guarden en el listado de mi líder para recibir información de la organización. ' +
     'Puedo consultar, corregir o eliminar mis datos escribiendo al correo de contacto.',
   autorizacionVersion: 1,
+  // Lo que se puede pedir al registrarse. Cada evento elige entre lo que esté encendido.
+  usarUbicacion: true,
+  usarFoto: true,
   // 'abierto': cada quien se registra. 'mesa': solo registran los correos autorizados.
   modoRegistro: 'abierto',
   // Registros que puede hacer un mismo celular en cada evento. 0 es sin límite.
@@ -24,7 +27,8 @@ const CONFIGURACION_INICIAL = {
   sectores: '',
 };
 const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
-const CACHE_CONFIGURACION = 'configuracion';
+// Cambia el número al agregar claves: la versión publicada antes pudo dejar una copia sin ellas.
+const CACHE_CONFIGURACION = 'configuracion_2';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
@@ -49,6 +53,7 @@ function leerConfiguracion() {
     if (!Object.prototype.hasOwnProperty.call(CONFIGURACION_INICIAL, clave)) return;
     const inicial = CONFIGURACION_INICIAL[clave];
     if (typeof inicial === 'number') configuracion[clave] = Number(valor);
+    else if (typeof inicial === 'boolean') configuracion[clave] = String(valor).toLowerCase() !== 'false';
     else configuracion[clave] = String(valor);
   });
   return configuracion;
@@ -81,6 +86,8 @@ function validarConfiguracion(datos) {
     textoAutorizacion: texto('textoAutorizacion', 4000),
     // Una web anterior no envía este texto: conserva el inicial.
     textoListados: texto('textoListados', 4000) || CONFIGURACION_INICIAL.textoListados,
+    usarUbicacion: datos.usarUbicacion !== false,
+    usarFoto: datos.usarFoto !== false,
     modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',
     maximoPorCelular: Number(datos.maximoPorCelular),
     correosMesa: texto('correosMesa', 1000).toLowerCase().split(/[\s,;]+/).filter(Boolean).join(', '),

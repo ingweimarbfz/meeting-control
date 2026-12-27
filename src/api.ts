@@ -12,6 +12,9 @@ export interface Configuracion {
   /** Lo que acepta cada persona que un líder agrega a su listado. */
   textoListados: string;
   autorizacionVersion: number;
+  /** Apagadas aquí, ningún evento las pide ni las ofrece. */
+  usarUbicacion: boolean;
+  usarFoto: boolean;
   modoRegistro: ModoRegistro;
   /** 0 es sin límite. */
   maximoPorCelular: number;
@@ -32,6 +35,8 @@ export interface EventoPublico {
   termina: string;
   estado: EstadoEvento;
   pideCodigo: boolean;
+  pideUbicacion: boolean;
+  pideFoto: boolean;
   modo: ModoRegistro;
   maximoPorCelular: number;
 }
@@ -46,13 +51,16 @@ export interface DatosEvento {
   direccion: string;
   inicia: string;
   termina: string;
-  latitud: number;
-  longitud: number;
+  /** Sin punto cuando el evento no pide ubicación. */
+  latitud: number | null;
+  longitud: number | null;
   radioM: number;
   codigoDictado: string;
   responsable: string;
   /** Vacío: usa la regla de Configuración. */
   modoRegistro: ModoRegistro | '';
+  pideUbicacion: boolean;
+  pideFoto: boolean;
 }
 
 export interface Evento extends DatosEvento {
@@ -78,9 +86,12 @@ export interface Registro extends Persona {
   id: string;
   codigo: string;
   codigoDictado: string;
-  latitud: number;
-  longitud: number;
-  precision: number;
+  /** Faltan si el evento no pide ubicación. */
+  latitud?: number;
+  longitud?: number;
+  precision?: number;
+  /** Imagen JPEG en base64, si el evento la pide. */
+  foto?: string;
   capturadoEn: string;
   equipoId: string;
 }
@@ -94,11 +105,12 @@ export interface Asistente {
   sexo: string;
   direccion: string;
   distanciaM: number | null;
-  ubicacion: 'en_sitio' | 'manual';
+  ubicacion: 'en_sitio' | 'manual' | 'sin_pedir';
   hora: string;
   sinConexion: boolean;
   equipoId: string;
   registradoPor: string;
+  conFoto: boolean;
 }
 
 export interface Panel {
@@ -275,8 +287,9 @@ export const api = {
   guardarEvento: (datos: DatosEvento, token: string) => pedir<Evento>('eventos.guardar', datos, token),
   cerrarEvento: (id: string, token: string) => pedir<Evento>('eventos.cerrar', { id }, token),
   listarAsistentes: (eventoId: string, token: string) => pedir<Asistente[]>('asistentes.listar', { eventoId }, token),
-  agregarAsistente: (eventoId: string, datos: Persona, token: string) =>
+  agregarAsistente: (eventoId: string, datos: Persona & { foto?: string }, token: string) =>
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
+  verFoto: (id: string, token: string) => pedir<{ foto: string }>('asistentes.foto', { id }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
   listarLideres: (token: string) => pedir<Lider[]>('lideres.listar', {}, token),
   guardarLider: (datos: DatosLider & { id?: string; correo: string; activo: boolean }, token: string) => pedir<Lider>('lideres.guardar', datos, token),

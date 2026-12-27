@@ -45,6 +45,16 @@ Usa la cuenta que va a guardar la información.
 
 El GPS de un celular se puede falsificar. La lista muestra la distancia y cuántos registros hizo cada equipo para revisar los casos raros; el código dictado es una barrera adicional.
 
+### Ubicación y fotografía
+
+En **Configuración** se enciende o se apaga cada una para toda la aplicación, y cada evento elige entre lo que esté encendido: solo ubicación, solo fotografía, las dos o ninguna.
+
+- Lo que se apaga en Configuración deja de pedirse en todos los eventos, también en los ya creados, y no aparece en el formulario del evento. Al encenderlo, cada evento vuelve a lo que tenía elegido.
+- Sin ubicación no se pide el punto del mapa, y cualquiera con el enlace puede registrarse durante el horario. El código dictado ayuda a evitarlo.
+- La foto se toma con la cámara del celular o con la cámara web. Con la cámara del celular no se puede impedir del todo que alguien elija una imagen guardada.
+- En **Asistentes**, el ojo de cada fila abre la fotografía con los datos de la persona.
+- Las fotografías se reducen y se guardan en hojas de cálculo aparte, privadas, en el Drive de la misma cuenta (`Asistencia a eventos: fotografías`, 500 por hoja). No las compartas ni las borres. Al eliminar a un asistente se borra también su foto.
+
 ### Quién puede registrar
 
 Se elige en **Configuración** y cada evento puede cambiarlo:

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { MdBadge, MdBusiness, MdDescription, MdHowToReg, MdPalette, MdUpload } from 'react-icons/md';
+import { MdBadge, MdBusiness, MdDescription, MdHowToReg, MdPalette, MdPhotoCamera, MdUpload } from 'react-icons/md';
 import { api, type Configuracion as DatosMarca, type ConfiguracionCompleta as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
@@ -116,6 +116,19 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <textarea required rows={4} maxLength={4000} value={datos.textoListados} onChange={(e) => cambiar({ textoListados: e.target.value })} />
                 <small>Debe decir para qué se usarán los datos. El líder la lee a cada persona antes de agregarla.</small>
               </label>
+            </section>
+
+            <section>
+              <h2><MdPhotoCamera />Qué se puede pedir al registrarse</h2>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.usarUbicacion} onChange={(e) => cambiar({ usarUbicacion: e.target.checked })} />
+                <span><strong>Ubicación (coordenadas)</strong><small>Comprueba que la persona esté en el lugar del evento.</small></span>
+              </label>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.usarFoto} onChange={(e) => cambiar({ usarFoto: e.target.checked })} />
+                <span><strong>Fotografía</strong><small>Solo la ven los administradores, en la lista de asistentes.</small></span>
+              </label>
+              <p className="nota">Lo que esté encendido aparece como opción en cada evento. Lo que apagues deja de pedirse en los registros nuevos de todos los eventos y no aparece en su formulario. Las fotografías y ubicaciones ya guardadas no se borran: las sigues viendo en Asistentes.</p>
             </section>
 
             <section>
