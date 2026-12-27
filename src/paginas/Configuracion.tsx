@@ -128,7 +128,7 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <input type="checkbox" role="switch" checked={datos.usarFoto} onChange={(e) => cambiar({ usarFoto: e.target.checked })} />
                 <span><strong>Fotografía</strong><small>Solo la ven los administradores, en la lista de asistentes.</small></span>
               </label>
-              <p className="nota">Lo que esté encendido aparece como opción en cada evento. Lo que apagues deja de pedirse en todos, también en los que ya creaste, y no aparece en el formulario del evento.</p>
+              <p className="nota">Lo que esté encendido aparece como opción en cada evento. Lo que apagues deja de pedirse en los registros nuevos de todos los eventos y no aparece en su formulario. Las fotografías y ubicaciones ya guardadas no se borran: las sigues viendo en Asistentes.</p>
             </section>
 
             <section>

@@ -692,6 +692,14 @@ describe('ubicación y fotografía', () => {
     expect(verFoto(otra.id).ok).toBe(true);
     expect(codigoDe(verFoto(una.id))).toBe('no_existe');
   });
+  it('al apagarlas en Configuración, lo ya guardado se sigue viendo', () => {
+    const evento = crearEvento({ pideFoto: true });
+    registrar(evento.codigo, { foto: FOTO });
+    configurar({ usarUbicacion: false, usarFoto: false });
+    const [una] = listar(evento.id);
+    expect(una).toMatchObject({ conFoto: true, ubicacion: 'en_sitio', distanciaM: 0 });
+    expect(verFoto(una.id).datos).toEqual({ foto: FOTO });
+  });
   it('un reintento o un documento repetido no guardan otra fotografía', () => {
     const { codigo } = crearEvento({ pideFoto: true });
     const id = randomUUID();
