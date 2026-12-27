@@ -52,6 +52,8 @@ function leerVinculacion() {
     cargos: Object.fromEntries(leerFilas('Cargos').map((fila) => [fila.id, requisitosDeCargo(fila)])),
     contratos: porPersona('Contratos'),
     soportes: porPersona('Soportes'),
+    chequeos: porPersona('Chequeos'),
+    vacaciones: porPersona('Vacaciones'),
   };
 }
 
@@ -110,7 +112,7 @@ function resumenDeContrato(contratos) {
   return { id: actual.fila.id, estado: renovado ? 'vigente' : actual.estado, tipo: actual.fila.tipo, termina: actual.fila.termina };
 }
 
-/** La hoja de vida con sus contratos, sus soportes y su cumplimiento. */
+/** La hoja de vida con todo lo que se lleva de la persona. */
 function trabajadorCompleto(fila, vinculacion) {
   const contratos = vinculacion.contratos[fila.id] || [];
   const soportes = vinculacion.soportes[fila.id] || [];
@@ -118,6 +120,8 @@ function trabajadorCompleto(fila, vinculacion) {
   return Object.assign(trabajadorParaPanel(fila), {
     contrato: resumenDeContrato(contratos),
     cumplimiento: cumplimientoDe(fila, vinculacion),
+    chequeos: chequeosDe(vinculacion.chequeos[fila.id] || []),
+    vacaciones: vacacionesDe(contratos, vinculacion.vacaciones[fila.id] || []),
     contratos: contratos.map(contratoParaPanel).sort((a, b) => b.inicia.localeCompare(a.inicia)),
     soportes: soportes
       .sort((a, b) => fechaDeSoporte(b).localeCompare(fechaDeSoporte(a)))
@@ -287,7 +291,7 @@ function verArchivo(nombreHoja, datos, usuario) {
 
 /** Necesita el turno. Borra las filas de la persona y devuelve los archivos por descartar. */
 function eliminarVinculacion(personaId) {
-  return ['Contratos', 'Soportes'].flatMap((nombreHoja) =>
+  return ['Contratos', 'Soportes', 'Chequeos', 'Vacaciones'].flatMap((nombreHoja) =>
     leerFilas(nombreHoja).filter((fila) => fila.persona_id === personaId).map((fila) => {
       eliminarFila(nombreHoja, fila.id);
       return fila.archivo_id;

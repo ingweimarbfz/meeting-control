@@ -299,6 +299,9 @@ input[type='color'] { padding: 4px; }
 .anexos li > span:first-child { flex: 1 1 220px; overflow-wrap: anywhere; }
 .anexos small { display: block; }
 .anexos .acciones-anexo { flex: none; display: flex; gap: 4px; }
+.chequeo input { flex: 1 1 100%; }
+.hoja-de-vida > .selector { overflow-x: auto; }
+.hoja-de-vida > .selector button { flex: none; }
 .verificado { color: var(--bien); }
 .por-resolver { margin-top: 18px; }
 
@@ -590,7 +593,7 @@ input[type='color'] { padding: 4px; }
   * { animation: none !important; transition: none !important; }
 }
 
-/* Reporte de asistencia: solo existe al imprimir. */
+/* Reportes: solo existen al imprimir. */
 .reporte { display: none; }
 
 @media print {
@@ -610,11 +613,17 @@ input[type='color'] { padding: 4px; }
   .reporte-cifras > div:first-child { border-color: var(--principal); }
   .reporte-cifras dd { font-size: 17px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
   .reporte-filtro { margin-top: 3mm; color: var(--tinta-2); }
+  main:has(> .reporte) > :not(.reporte) { display: none; }
+  .reporte h2 { margin: 5mm 0 2mm; font-size: 12px; color: var(--principal-texto); break-after: avoid; }
+  .reporte h2 + table { margin-top: 0; }
+  .reporte-ficha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2mm 6mm; break-inside: avoid; }
+  .reporte-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 20mm; margin-top: 13mm; break-inside: avoid; }
+  .reporte-firmas p { padding-top: 1.5mm; border-top: 1px solid var(--tinta-2); }
   .reporte table { width: 100%; margin-top: 5mm; border-collapse: collapse; }
   .reporte th { padding: 2mm; text-align: left; background: var(--principal); color: var(--principal-tinta); }
   .reporte td { padding: 1.8mm 2mm; border-bottom: 1px solid var(--linea); vertical-align: top; overflow-wrap: anywhere; }
   .reporte tbody tr:nth-child(even) td { background: #fafafb; }
-  .reporte td:first-child { width: 9mm; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .reporte table:not(.sin-numerar) td:first-child { width: 9mm; color: var(--suave); font-variant-numeric: tabular-nums; }
   .reporte td small { font-size: 9px; }
   .reporte .reporte-hora { white-space: nowrap; }
   .reporte > footer { display: flex; justify-content: space-between; gap: 6mm; margin-top: 5mm; padding-top: 2.5mm; border-top: 1px solid var(--linea); font-size: 9px; color: var(--suave); break-inside: avoid; }

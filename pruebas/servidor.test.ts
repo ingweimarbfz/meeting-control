@@ -27,7 +27,7 @@ const valida = {
 
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
-    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores', 'Requisitos', 'Cargos', 'Jefes', 'Personal', 'Contratos', 'Soportes']);
+    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores', 'Requisitos', 'Cargos', 'Jefes', 'Personal', 'Contratos', 'Soportes', 'Chequeos', 'Vacaciones']);
     expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
@@ -143,7 +143,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 describe('permisos', () => {
   it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.editar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar',
-    'personal.ver', 'personal.resumen', 'personal.avisos', 'contratos.guardar', 'contratos.eliminar', 'contratos.archivo', 'soportes.guardar', 'soportes.eliminar', 'soportes.verificar', 'soportes.archivo', 'personal.guardar', 'personal.eliminar', 'cargos.ver', 'cargos.guardar', 'cargos.eliminar', 'requisitos.guardar', 'requisitos.eliminar', 'jefes.guardar', 'jefes.eliminar'])(
+    'personal.ver', 'personal.resumen', 'personal.avisos', 'contratos.guardar', 'contratos.eliminar', 'contratos.archivo', 'soportes.guardar', 'soportes.eliminar', 'soportes.verificar', 'soportes.archivo', 'chequeos.guardar', 'chequeos.eliminar', 'vacaciones.calcular', 'vacaciones.guardar', 'vacaciones.eliminar', 'personal.guardar', 'personal.eliminar', 'cargos.ver', 'cargos.guardar', 'cargos.eliminar', 'requisitos.guardar', 'requisitos.eliminar', 'jefes.guardar', 'jefes.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -1122,6 +1122,14 @@ describe('talento humano', () => {
     const soporte = (personaId: string, cambios = {}, token = admin()) =>
       servidor.pedir('soportes.guardar', { personaId, nombre: 'Curso de archivo', seccion: 'Estudios', archivo: PDF, ...cambios }, token);
     const requisito = (nombre: string) => servidor.pedir('cargos.ver', {}, admin()).datos.requisitos.find((r: { nombre: string }) => r.nombre.startsWith(nombre));
+    type Exigido = { id: string; nombre: string; valor?: string; observacion?: string };
+    const chequeo = (personaId: string, cambiar = (punto: Exigido): object => ({ id: punto.id, valor: 'cumple' }), cambios = {}, token = admin()) => {
+      const { personas } = servidor.pedir('personal.ver', {}, admin()).datos;
+      const puntos = personas.find((p: { id: string }) => p.id === personaId).cumplimiento.requisitos.map(cambiar);
+      return servidor.pedir('chequeos.guardar', { personaId, fecha: dia(0), puntos, ...cambios }, token);
+    };
+    const vacaciones = (personaId: string, cambios = {}, token = admin()) =>
+      servidor.pedir('vacaciones.guardar', { personaId, tipo: 'Disfrute', inicia: dia(5), dias: 5, ...cambios }, token);
     const guardados = () => [...servidor.drive.values()].filter((a) => a.parents && !a.trashed);
 
     it.each([
@@ -1197,10 +1205,11 @@ describe('talento humano', () => {
     it('borrar la hoja de vida borra sus contratos, sus soportes y sus archivos, y nada más', () => {
       const { persona, cargo, norte } = conPersona();
       const otra = guardar(ficha(cargo.id, norte.id)).datos;
-      soporte(persona.id); soporte(persona.id); contrato(persona.id, { archivo: PDF }); soporte(otra.id);
+      chequeo(persona.id); soporte(persona.id); soporte(persona.id); contrato(persona.id, { archivo: PDF }); soporte(otra.id);
       expect(guardados()).toHaveLength(4);
       servidor.pedir('personal.eliminar', { id: persona.id }, admin());
       expect(guardados()).toHaveLength(1);
+      expect(servidor.hojas.get('Chequeos')!.filas.slice(1).flat().join('')).toBe('');
       const { personas } = servidor.pedir('personal.ver', {}, admin()).datos;
       expect(personas.map((p: { soportes: unknown[] }) => p.soportes.length)).toEqual([1]);
     });
@@ -1225,6 +1234,119 @@ describe('talento humano', () => {
       expect(codigoDe(pedir('soportes.verificar', { personaId: ajena.id, id: deOtro.id, verificado: true }))).toBe('no_existe');
       expect(guardados()).toHaveLength(3);
     });
+    describe('lista de chequeo', () => {
+      it('guarda una constancia con los requisitos de su cargo, la más reciente primero', () => {
+        const { persona, cargo } = conPersona();
+        chequeo(persona.id, undefined, { fecha: dia(-10) });
+        const { chequeos } = chequeo(persona.id, ({ id }) => ({ id, valor: 'cumple', nombre: 'Inventado', obligatorio: false }), { observaciones: 'Todo en orden' }).datos;
+        expect(chequeos.map((c: { fecha: string }) => c.fecha)).toEqual([dia(0), dia(-10)]);
+        expect(chequeos[0]).toMatchObject({ cumple: true, cargo: cargo.nombre, observaciones: 'Todo en orden', hechoPor: DUENO });
+        expect(chequeos[0].puntos).toHaveLength(11);
+        expect(JSON.stringify(chequeos[0])).not.toContain('Inventado');
+      });
+      it('no cumple si falta un obligatorio, pero sí si no aplica y se explica', () => {
+        const { persona } = conPersona();
+        const conRut = (valor: string, observacion = '') => (p: Exigido) => ({ id: p.id, valor: p.nombre === 'RUT' ? valor : 'cumple', observacion });
+        expect(chequeo(persona.id, conRut('no_cumple')).datos.chequeos[0].cumple).toBe(false);
+        expect(codigoDe(chequeo(persona.id, conRut('no_aplica')))).toBe('datos_invalidos');
+        expect(chequeo(persona.id, conRut('no_aplica', 'Extranjero sin RUT')).datos.chequeos[0].cumple).toBe(true);
+      });
+      it('rechaza una fecha futura o un punto sin revisar', () => {
+        const { persona } = conPersona();
+        expect(codigoDe(chequeo(persona.id, undefined, { fecha: dia(1) }))).toBe('datos_invalidos');
+        expect(codigoDe(chequeo(persona.id, undefined, { fecha: '' }))).toBe('datos_invalidos');
+        expect(codigoDe(chequeo(persona.id, ({ id }) => ({ id, valor: 'quizás' })))).toBe('datos_invalidos');
+        expect(codigoDe(chequeo(persona.id, undefined, { puntos: [] }))).toBe('datos_invalidos');
+      });
+      it('solo un administrador borra la constancia, y nadie alcanza la de otro equipo', () => {
+        const { persona, cargo, norte, sur } = conPersona();
+        const ajena = guardar(ficha(cargo.id, sur.id)).datos;
+        autorizar('editar', [norte.id]);
+        const { id } = chequeo(persona.id, undefined, {}, ana()).datos.chequeos[0];
+        expect(codigoDe(chequeo(ajena.id, undefined, {}, ana()))).toBe('no_existe');
+        expect(codigoDe(servidor.pedir('chequeos.eliminar', { personaId: persona.id, id }, ana()))).toBe('sin_permiso');
+        expect(servidor.pedir('chequeos.eliminar', { personaId: persona.id, id }, admin()).datos.chequeos).toEqual([]);
+      });
+    });
+
+    describe('vacaciones', () => {
+      const calcular = (inicia: string, dias: number, sabados = false) => servidor.pedir('vacaciones.calcular', { tipo: 'Disfrute', inicia, dias, sabados }, admin()).datos;
+      const laboral = (personaId: string, desde: number, cambios = {}) => contrato(personaId, { tipo: 'Término indefinido', inicia: dia(desde), termina: '', ...cambios }).datos;
+
+      it.each([
+        // Dos semanas con el festivo de Navidad y el de Año Nuevo.
+        ['fin de año', '2026-12-21', 10, false, '2027-01-05', '2027-01-06'],
+        ['los 15 días con Semana Santa y San José de 2027', '2027-03-15', 15, false, '2027-04-07', '2027-04-08'],
+        // El 5 y el 12 de julio de 2027 son festivos; el segundo, por la Ley 2578 de 2026.
+        ['el festivo nuevo de julio', '2027-07-02', 6, false, '2027-07-13', '2027-07-14'],
+        ['el 9 de julio antes de la ley', '2025-07-11', 2, false, '2025-07-14', '2025-07-15'],
+        ['quien trabaja los sábados', '2027-02-01', 6, true, '2027-02-06', '2027-02-08'],
+        ['quien no trabaja los sábados', '2027-02-01', 6, false, '2027-02-08', '2027-02-09'],
+        ['desde un domingo', '2027-02-07', 1, false, '2027-02-08', '2027-02-09'],
+      ])('cuenta los días hábiles: %s', (_caso, inicia, dias, sabados, termina, regresa) => {
+        expect(calcular(inicia, dias, sabados)).toMatchObject({ termina, regresa });
+      });
+      it('los 19 festivos de 2027 son los publicados', () => {
+        const festivos = ['01-01', '01-11', '03-22', '03-25', '03-26', '05-01', '05-10', '05-31', '06-07', '07-05', '07-12', '07-20', '08-07', '08-16', '10-18', '11-01', '11-15', '12-08', '12-25'];
+        for (let fecha = Date.UTC(2027, 0, 1); fecha < Date.UTC(2028, 0, 1); fecha += 86400000) {
+          const texto = new Date(fecha).toISOString().slice(0, 10);
+          const habil = calcular(texto, 1, true).termina === texto;
+          expect([texto, habil]).toEqual([texto, new Date(fecha).getUTCDay() !== 0 && !festivos.includes(texto.slice(5))]);
+        }
+      });
+      it.each([['Prestación de servicios', 60], ['Contrato de aprendizaje', 60]])('%s no genera vacaciones', (tipo, termina) => {
+        const { persona } = conPersona();
+        expect(contrato(persona.id, { tipo, termina: dia(termina) }).datos.vacaciones).toMatchObject({ aplica: false, causados: 0 });
+        expect(codigoDe(vacaciones(persona.id))).toBe('datos_invalidos');
+      });
+      it('causa 15 días por año y descuenta los tomados', () => {
+        const { persona } = conPersona();
+        const { vacaciones: antes } = laboral(persona.id, -364);
+        expect(antes.causados).toBeGreaterThan(14.8);
+        expect(antes.causados).toBeLessThan(15.2);
+        const { vacaciones: despues } = vacaciones(persona.id).datos;
+        expect(despues).toMatchObject({ tomados: 5, proximas: dia(5) });
+        expect(despues.saldo).toBeCloseTo(antes.causados - 5);
+        expect(servidor.pedir('vacaciones.eliminar', { personaId: persona.id, id: despues.historial[0].id }, admin()).datos.vacaciones.saldo).toBe(antes.causados);
+      });
+      it('un contrato renovado sin pausa sigue la cuenta; con pausa empieza de nuevo', () => {
+        const { persona, cargo, norte } = conPersona();
+        contrato(persona.id, { tipo: 'Término fijo', inicia: dia(-300), termina: dia(-101) });
+        expect(laboral(persona.id, -100).vacaciones.desde).toBe(dia(-300));
+        const otra = guardar(ficha(cargo.id, norte.id)).datos;
+        contrato(otra.id, { tipo: 'Término fijo', inicia: dia(-300), termina: dia(-150) });
+        expect(laboral(otra.id, -100).vacaciones.desde).toBe(dia(-100));
+        const deServicios = guardar(ficha(cargo.id, norte.id)).datos;
+        contrato(deServicios.id, { inicia: dia(-300), termina: dia(-101) });
+        expect(laboral(deServicios.id, -100).vacaciones.desde).toBe(dia(-100));
+      });
+      it('en dinero solo paga hasta la mitad', () => {
+        const { persona } = conPersona();
+        laboral(persona.id, -370);
+        const enDinero = (dias: number) => vacaciones(persona.id, { tipo: 'Compensadas en dinero', inicia: dia(0), dias });
+        expect(codigoDe(enDinero(8))).toBe('datos_invalidos');
+        expect(enDinero(7.5).datos.vacaciones.historial[0]).toMatchObject({ dias: 7.5, termina: '', regresa: '' });
+        expect(codigoDe(enDinero(1))).toBe('datos_invalidos');
+      });
+      it('rechaza cruces, fechas antes del ingreso y días inválidos', () => {
+        const { persona } = conPersona();
+        laboral(persona.id, -300);
+        expect(vacaciones(persona.id).ok).toBe(true);
+        for (const cambios of [{}, { inicia: dia(-301) }, { inicia: '' }, { dias: 0 }, { dias: 2.5 }, { dias: 91 }, { dias: 'x' }, { tipo: 'Otro' }]) {
+          expect(codigoDe(vacaciones(persona.id, cambios))).toBe('datos_invalidos');
+        }
+      });
+      it('avisa de quien acumula un periodo, urgente si son dos, y de quien está por salir', () => {
+        const { persona, cargo, norte } = conPersona();
+        const otra = guardar(ficha(cargo.id, norte.id)).datos;
+        laboral(persona.id, -400); laboral(otra.id, -800);
+        vacaciones(persona.id, { inicia: dia(3), dias: 1 });
+        const deVacaciones = servidor.pedir('personal.avisos', {}, admin()).datos.avisos.filter((a: { tipo: string }) => a.tipo === 'vacaciones');
+        expect(deVacaciones.map((a: { personaId: string; urgente: boolean }) => [a.personaId === otra.id, a.urgente]).sort()).toEqual([[false, false], [false, false], [true, true]]);
+        expect(servidor.pedir('personal.resumen', {}, admin()).datos.vacaciones.map((v: { id: string }) => v.id)).toEqual([otra.id, persona.id]);
+      });
+    });
+
     describe('pendientes', () => {
       const avisos = (token = admin()) => servidor.pedir('personal.avisos', {}, token).datos.avisos;
       const resumen = (token = admin()) => servidor.pedir('personal.resumen', {}, token).datos;
@@ -1233,11 +1355,12 @@ describe('talento humano', () => {
         const { personas } = servidor.pedir('personal.ver', {}, admin()).datos;
         const { requisitos } = personas.find((p: { id: string }) => p.id === personaId).cumplimiento;
         requisitos.forEach((r: { id: string }) => soporte(personaId, { requisitoId: r.id, expedido: dia(0) }));
+        chequeo(personaId);
       };
 
       it('avisa de cada cosa por resolver, y de nada cuando todo está al día', () => {
         const { persona } = conPersona();
-        expect(avisos().map((a: { tipo: string }) => a.tipo).sort()).toEqual(['contrato', 'requisito']);
+        expect(avisos().map((a: { tipo: string }) => a.tipo).sort()).toEqual(['chequeo', 'contrato', 'requisito']);
         alDia(persona.id);
         expect(avisos()).toEqual([]);
         expect(resumen()).toMatchObject({ activas: 1, completas: 1, cumplimiento: 100, contratos: { vigente: 1 }, pendientes: [] });
@@ -1285,7 +1408,7 @@ describe('talento humano', () => {
         servidor.enviarResumenPersonal();
         const [duena, deAna] = servidor.correos;
         expect([duena.to, deAna.to]).toEqual([DUENO, 'ana@gmail.com']);
-        expect(duena.subject).toBe('Talento Humano: 4 pendientes, 4 urgentes');
+        expect(duena.subject).toBe('Talento Humano: 6 pendientes, 4 urgentes');
         expect(duena.htmlBody).toContain('Rita &#60;b&#62; Sol');
         expect(duena.body).toContain('Rita');
         expect(deAna.body).not.toContain('Rita');

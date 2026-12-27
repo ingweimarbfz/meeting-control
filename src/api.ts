@@ -277,7 +277,7 @@ export interface Repetida {
 
 export interface Aviso {
   id: string;
-  tipo: 'repetida' | 'nueva' | 'contrato' | 'soporte' | 'requisito';
+  tipo: 'repetida' | 'nueva' | Pendiente['tipo'];
   titulo: string;
   mensaje: string;
   /** Con hora, o solo AAAA-MM-DD en los de Talento Humano. */
@@ -456,6 +456,53 @@ export interface Cumplimiento {
   porcentaje: number;
 }
 
+export type ValorDeChequeo = 'cumple' | 'no_cumple' | 'no_aplica';
+
+/** La respuesta a un requisito, por su id. */
+export interface PuntoRevisado {
+  id: string;
+  valor: ValorDeChequeo;
+  /** Obligatoria si no aplica. */
+  observacion: string;
+}
+
+/** Conserva los requisitos y el cargo como eran el día de la revisión. */
+export interface Chequeo {
+  id: string;
+  fecha: string;
+  /** Falso si falla algún requisito obligatorio. */
+  cumple: boolean;
+  cargo: string;
+  puntos: { nombre: string; seccion: string; obligatorio: boolean; valor: ValorDeChequeo; observacion: string }[];
+  observaciones: string;
+  hechoPor: string;
+}
+
+export interface DatosVacaciones {
+  tipo: string;
+  inicia: string;
+  /** Hábiles. */
+  dias: number;
+  /** Si trabaja los sábados, cuentan como hábiles. */
+  sabados: boolean;
+  notas: string;
+}
+
+export interface SaldoVacaciones {
+  /** Falso si no tiene un contrato laboral en curso. */
+  aplica: boolean;
+  /** Desde cuándo trabaja sin interrupción. */
+  desde: string;
+  causados: number;
+  tomados: number;
+  /** Negativo si tomó días por anticipado. */
+  saldo: number;
+  /** Cuándo sale la próxima vez, o vacío. */
+  proximas: string;
+  /** `termina` y `regresa` van vacíos si se pagaron en dinero. */
+  historial: { id: string; tipo: string; inicia: string; termina: string; regresa: string; dias: number; notas: string; creadoPor: string }[];
+}
+
 export interface Trabajador extends DatosTrabajador {
   id: string;
   /** El que está en curso, o el que explica por qué no hay uno. */
@@ -463,6 +510,9 @@ export interface Trabajador extends DatosTrabajador {
   cumplimiento: Cumplimiento;
   contratos: Contrato[];
   soportes: Soporte[];
+  /** De la más reciente a la más antigua. */
+  chequeos: Chequeo[];
+  vacaciones: SaldoVacaciones;
   actualizadoPor: string;
   actualizadoEn: string;
 }
@@ -471,6 +521,8 @@ export interface Personal {
   niveles: string[];
   secciones: string[];
   tiposContrato: { grupo: string; nombre: string; exigeFin: boolean }[];
+  /** Primero el disfrute y después el pago en dinero. */
+  tiposVacaciones: string[];
   /** Peso máximo de cada archivo. */
   megasMaximas: number;
   requisitos: Requisito[];
@@ -483,7 +535,7 @@ export interface Personal {
 /** Algo por resolver de una persona del personal. */
 export interface Pendiente {
   id: string;
-  tipo: 'contrato' | 'soporte' | 'requisito';
+  tipo: 'contrato' | 'soporte' | 'requisito' | 'chequeo' | 'vacaciones';
   texto: string;
   urgente: boolean;
   /** AAAA-MM-DD, o vacío si no tiene fecha. */
@@ -513,6 +565,10 @@ export interface ResumenPersonal {
   soportesPorVencer: number;
   soportesVencidos: number;
   requisitosFaltantes: number;
+  /** Sin lista de chequeo en el último año. */
+  sinChequeo: number;
+  /** Quienes tienen contrato laboral, primero el que más días acumula. */
+  vacaciones: { id: string; nombre: string; saldo: number; proximas: string }[];
   cargos: GrupoPersonal[];
   jefes: GrupoPersonal[];
   /** Primero lo urgente. */
@@ -650,8 +706,12 @@ export const api = {
   guardarSoporte: (datos: DatosSoporte & DePersona, token: string) => pedir<Trabajador>('soportes.guardar', datos, token),
   verificarSoporte: (personaId: string, id: string, verificado: boolean, token: string) =>
     pedir<Trabajador>('soportes.verificar', { personaId, id, verificado }, token),
-  eliminarAnexo: (tipo: Anexo, personaId: string, id: string, token: string) => pedir<Trabajador>(`${tipo}.eliminar`, { personaId, id }, token),
+  eliminarAnexo: (tipo: Anexo | 'chequeos' | 'vacaciones', personaId: string, id: string, token: string) => pedir<Trabajador>(`${tipo}.eliminar`, { personaId, id }, token),
   verArchivo: (tipo: Anexo, personaId: string, id: string, token: string) => pedir<Archivo>(`${tipo}.archivo`, { personaId, id }, token),
+  guardarChequeo: (datos: { personaId: string; fecha: string; puntos: PuntoRevisado[]; observaciones: string }, token: string) => pedir<Trabajador>('chequeos.guardar', datos, token),
+  /** Responde cuándo termina y cuándo regresa, sin guardar nada. */
+  calcularVacaciones: (datos: DatosVacaciones, token: string) => pedir<{ termina: string; regresa: string }>('vacaciones.calcular', datos, token),
+  guardarVacaciones: (datos: DatosVacaciones & { personaId: string }, token: string) => pedir<Trabajador>('vacaciones.guardar', datos, token),
   verCargos: (token: string) => pedir<CatalogoCargos>('cargos.ver', {}, token),
   guardarCargo: (datos: Editable<Cargo>, token: string) => pedir<Cargo>('cargos.guardar', datos, token),
   eliminarCargo: (id: string, token: string) => pedir<{ id: string }>('cargos.eliminar', { id }, token),

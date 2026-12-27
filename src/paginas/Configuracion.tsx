@@ -123,7 +123,7 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
               <h2><MdWork />Talento Humano</h2>
               <label className="interruptor">
                 <input type="checkbox" role="switch" checked={datos.correoPersonal ?? true} onChange={(e) => cambiar({ correoPersonal: e.target.checked })} />
-                <span><strong>Correo semanal de pendientes</strong><small>Los lunes, contratos y soportes vencidos o por vencer y requisitos que faltan. Llega a quienes pueden ver las hojas de vida, solo con lo de sus equipos. Si no hay pendientes no se envía.</small></span>
+                <span><strong>Correo semanal de pendientes</strong><small>Los lunes, contratos, soportes, requisitos, listas de chequeo y vacaciones por resolver. Llega a quienes pueden ver las hojas de vida, solo con lo de sus equipos. Si no hay pendientes no se envía.</small></span>
               </label>
             </section>
 

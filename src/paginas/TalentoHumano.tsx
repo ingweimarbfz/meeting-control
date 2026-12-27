@@ -1,13 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { MdDelete, MdDownload, MdEdit, MdPersonAdd, MdSearch, MdVisibility, MdWork } from 'react-icons/md';
-import { api, type DatosTrabajador, type Personal, type Trabajador } from '../api';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { MdDelete, MdDownload, MdEdit, MdPersonAdd, MdPrint, MdSearch, MdVisibility, MdWork } from 'react-icons/md';
+import { api, type Configuracion, type DatosTrabajador, type Personal, type Trabajador } from '../api';
 import { conFecha, descargarExcel } from '../excel';
 import { dia, fechaYHora } from '../fechas';
 import { normalizar } from '../texto';
 import { Avatar } from './Avatar';
 import { CamposTerritorio, describirZona, TERRITORIO_VACIO } from './CamposTerritorio';
+import { Chequeos, Vacaciones } from './Control';
 import { Confirmar, Dialogo } from './Dialogo';
 import type { Acceso } from './Marco';
+import { buscar, HojaDeVida, ListadoPersonal, nombreDe, ReporteChequeo, saldoDe, seccionesDe, tablasDe } from './ReportesPersonal';
 import { Contratos, ESTADOS, EstadoDe, Soportes } from './Soportes';
 
 const TIPOS_DOCUMENTO = { CC: 'Cédula de ciudadanía', CE: 'Cédula de extranjería', PA: 'Pasaporte', PPT: 'Permiso por protección temporal' };
@@ -17,18 +20,16 @@ const VACIO: DatosTrabajador = {
   eps: '', arl: '', pension: '', cesantias: '', emergenciaNombre: '', emergenciaCelular: '', notas: '',
 };
 
-const nombreDe = (p: DatosTrabajador) => `${p.nombres} ${p.apellidos}`;
-const buscar = (lista: { id: string; nombre: string }[], id: string) => lista.find((otro) => otro.id === id)?.nombre ?? '';
-
 interface Props {
   acceso: Acceso;
+  marca: Configuracion;
   /** La que se abre al llegar desde un aviso o el dashboard. */
   personaId?: string;
   /** Solo un administrador borra una hoja de vida. */
   eliminar: boolean;
 }
 
-export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Props) {
+export function TalentoHumano({ acceso, marca, personaId, eliminar: puedeEliminar }: Props) {
   const [datos, setDatos] = useState<Personal>();
   const [busqueda, setBusqueda] = useState('');
   const [cargoId, setCargoId] = useState('');
@@ -39,6 +40,7 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
   const [porEliminar, setPorEliminar] = useState<Trabajador>();
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
+  const [reporte, setReporte] = useState<ReactNode>();
 
   useEffect(() => { if (personaId) setViendo(personaId); }, [personaId]);
   useEffect(() => { api.verPersonal(acceso.token).then(setDatos, (e) => setError(acceso.fallo(e))); }, []);
@@ -74,14 +76,30 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
     }
   };
 
+  const descripcionFiltro = [
+    estado ? `Solo personas en estado ${estado.toLowerCase()}.` : '', cargoId && `Cargo: ${buscar(datos?.cargos ?? [], cargoId)}.`,
+    jefeId && `Jefe: ${buscar(datos?.jefes ?? [], jefeId)}.`, busqueda.trim() && `Búsqueda: «${busqueda.trim()}».`,
+  ].filter(Boolean).join(' ');
+
+  /** Deja solo el reporte al imprimir, hasta que se vuelva a usar la página. */
+  const imprimir = (contenido: ReactNode) => {
+    flushSync(() => setReporte(contenido));
+    window.print();
+    const quitar = () => setReporte(undefined);
+    window.addEventListener('pointerdown', quitar, { once: true });
+    window.addEventListener('keydown', quitar, { once: true });
+  };
+
   const descargar = () => descargarExcel(
     conFecha('Personal'),
-    [['Tipo de documento', 18], ['Documento', 16], ['Nombres', 22], ['Apellidos', 22], ['Cargo', 26], ['Jefe', 26], ['Estado', 12], ['Ingreso', 16], ['Contrato', 24], ['Estado del contrato', 18], ['Termina', 16], ['Cumplimiento', 14], ['Celular', 16], ['Correo', 28], ['Nacimiento', 16], ['Sexo', 16], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Zona', 24], ['Nivel de estudios', 18], ['Profesión', 24], ['Institución', 28], ['EPS', 18], ['ARL', 18], ['Pensión', 18], ['Cesantías', 18], ['Contacto de emergencia', 26], ['Celular de emergencia', 20], ['Notas', 40]],
-    visibles.map((p) => [p.tipoDocumento, p.documento, p.nombres, p.apellidos, buscar(datos!.cargos, p.cargoId), buscar(datos!.jefes, p.jefeId), p.estado, dia(p.ingreso), p.contrato.tipo, ESTADOS[p.contrato.estado][0], dia(p.contrato.termina), `${p.cumplimiento.porcentaje}%`, p.celular, p.correo, dia(p.nacimiento), p.sexo, p.direccion, p.departamento, p.ciudad, describirZona(p), p.nivelEducativo, p.profesion, p.institucion, p.eps, p.arl, p.pension, p.cesantias, p.emergenciaNombre, p.emergenciaCelular, p.notas]),
+    [['Tipo de documento', 18], ['Documento', 16], ['Nombres', 22], ['Apellidos', 22], ['Cargo', 26], ['Jefe', 26], ['Estado', 12], ['Ingreso', 16], ['Contrato', 24], ['Estado del contrato', 18], ['Termina', 16], ['Cumplimiento', 14], ['Última lista de chequeo', 22], ['Saldo de vacaciones', 20], ['Celular', 16], ['Correo', 28], ['Nacimiento', 16], ['Sexo', 16], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Zona', 24], ['Nivel de estudios', 18], ['Profesión', 24], ['Institución', 28], ['EPS', 18], ['ARL', 18], ['Pensión', 18], ['Cesantías', 18], ['Contacto de emergencia', 26], ['Celular de emergencia', 20], ['Notas', 40]],
+    visibles.map((p) => [p.tipoDocumento, p.documento, p.nombres, p.apellidos, buscar(datos!.cargos, p.cargoId), buscar(datos!.jefes, p.jefeId), p.estado, dia(p.ingreso), p.contrato.tipo, ESTADOS[p.contrato.estado][0], dia(p.contrato.termina), `${p.cumplimiento.porcentaje}%`, dia(p.chequeos[0]?.fecha ?? ''), saldoDe(p), p.celular, p.correo, dia(p.nacimiento), p.sexo, p.direccion, p.departamento, p.ciudad, describirZona(p), p.nivelEducativo, p.profesion, p.institucion, p.eps, p.arl, p.pension, p.cesantias, p.emergenciaNombre, p.emergenciaCelular, p.notas]),
+    { marca, titulo: 'Listado de personal', detalle: descripcionFiltro },
   ).catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true));
 
   return (
     <main>
+      {reporte}
       <div className="titulo">
         <div>
           <h1>Hojas de vida</h1>
@@ -90,6 +108,7 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
         <div className="fila">
           {acceso.editar && <button className="boton" disabled={!datos || Boolean(falta)} onClick={() => setEditando('nueva')}><MdPersonAdd />Nueva hoja de vida</button>}
           <button className="boton-claro" disabled={!visibles.length} onClick={descargar}><MdDownload />Descargar Excel</button>
+          <button className="boton-claro" disabled={!visibles.length} onClick={() => imprimir(<ListadoPersonal personas={visibles} datos={datos!} marca={marca} filtro={descripcionFiltro} />)}><MdPrint />Imprimir o guardar PDF</button>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
@@ -154,7 +173,7 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
           </section>
         </>
       )}
-      {abierta && <Ficha persona={abierta} datos={datos!} acceso={acceso} alCambiar={actualizar} alCerrar={cerrarFicha} />}
+      {abierta && <Ficha persona={abierta} datos={datos!} marca={marca} acceso={acceso} puedeEliminar={puedeEliminar} imprimir={imprimir} alCambiar={actualizar} alCerrar={cerrarFicha} />}
       {editando && (
         <Formulario
           persona={editando === 'nueva' ? undefined : editando}
@@ -171,7 +190,7 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
       {porEliminar && (
         <Confirmar
           titulo="Eliminar la hoja de vida"
-          texto={`Se borrarán todos los datos, los contratos y los soportes de ${nombreDe(porEliminar)}. No se puede deshacer. Si solo dejó de trabajar, edítala y ponla como Inactivo.`}
+          texto={`Se borrarán todos los datos, los contratos, los soportes, las listas de chequeo y las vacaciones de ${nombreDe(porEliminar)}. No se puede deshacer. Si solo dejó de trabajar, edítala y ponla como Inactivo.`}
           accion="Eliminar"
           ocupado={eliminando}
           alAceptar={() => eliminar(porEliminar)}
@@ -182,27 +201,31 @@ export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Pr
   );
 }
 
-const PESTANAS = { datos: 'Datos', contratos: 'Contratos', soportes: 'Requisitos y soportes' };
+const PESTANAS = { datos: 'Datos', contratos: 'Contratos', soportes: 'Requisitos y soportes', chequeos: 'Lista de chequeo', vacaciones: 'Vacaciones' };
 
 interface FichaProps {
   persona: Trabajador;
   datos: Personal;
+  marca: Configuracion;
   acceso: Acceso;
+  puedeEliminar: boolean;
+  imprimir: (reporte: ReactNode) => void;
   alCambiar: (persona: Trabajador) => void;
   alCerrar: () => void;
 }
 
-function Ficha({ persona: p, datos, acceso, alCambiar, alCerrar }: FichaProps) {
+function Ficha({ persona: p, datos, marca, acceso, puedeEliminar, imprimir, alCambiar, alCerrar }: FichaProps) {
   const [pestana, setPestana] = useState<keyof typeof PESTANAS>('datos');
-  const secciones: [string, [string, string][]][] = [
-    ['Vinculación', [['Cargo', buscar(datos.cargos, p.cargoId)], ['Jefe', buscar(datos.jefes, p.jefeId)], ['Fecha de ingreso', dia(p.ingreso)], ['Estado', p.estado]]],
-    ['Datos personales', [['Documento', `${p.tipoDocumento} ${p.documento}`], ['Fecha de nacimiento', dia(p.nacimiento)], ['Sexo', p.sexo], ['Celular', p.celular], ['Correo', p.correo], ['Residencia', [p.direccion, describirZona(p), p.ciudad, p.departamento].filter(Boolean).join(', ')]]],
-    ['Estudios', [['Nivel', p.nivelEducativo], ['Profesión u oficio', p.profesion], ['Institución', p.institucion]]],
-    ['Seguridad social', [['EPS', p.eps], ['ARL', p.arl], ['Pensión', p.pension], ['Cesantías', p.cesantias]]],
-    ['Contacto de emergencia', [['Nombre', p.emergenciaNombre], ['Celular', p.emergenciaCelular]]],
-  ];
-  if (p.notas) secciones.push(['Notas', [['Observaciones', p.notas]]]);
   const seccion = { persona: p, datos, acceso, alCambiar };
+  const descargar = () => descargarExcel(
+    conFecha(`Hoja de vida - ${nombreDe(p)}`),
+    [['Sección', 30], ['Dato', 40], ['', 20], ['', 20], ['', 18]],
+    [
+      ...seccionesDe(p, datos).flatMap(([titulo, campos]) => campos.map(([nombre, valor]) => [titulo, nombre, valor])),
+      ...tablasDe(p).flatMap(({ titulo, columnas, filas }) => [[], ['', ...columnas], ...filas.map((fila) => [titulo, ...fila])]),
+    ],
+    { marca, titulo: `Hoja de vida de ${nombreDe(p)}` },
+  ).catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true));
   return (
     <Dialogo titulo={nombreDe(p)} ancho alCerrar={alCerrar}>
       <div className="dialogo-cuerpo hoja-de-vida">
@@ -211,11 +234,13 @@ function Ficha({ persona: p, datos, acceso, alCambiar, alCerrar }: FichaProps) {
             <button key={otra} type="button" aria-pressed={otra === pestana} onClick={() => setPestana(otra)}>{PESTANAS[otra]}</button>
           ))}
         </div>
+        {pestana === 'chequeos' && <Chequeos {...seccion} puedeEliminar={puedeEliminar} alImprimir={(chequeo) => imprimir(<ReporteChequeo persona={p} chequeo={chequeo} marca={marca} />)} />}
+        {pestana === 'vacaciones' && <Vacaciones {...seccion} />}
         {pestana === 'contratos' && <Contratos {...seccion} />}
         {pestana === 'soportes' && <Soportes {...seccion} />}
         {pestana === 'datos' && (
           <>
-            {secciones.map(([titulo, campos]) => (
+            {seccionesDe(p, datos).map(([titulo, campos]) => (
               <section key={titulo}>
                 <h3>{titulo}</h3>
                 <dl>{campos.map(([nombre, valor]) => <div key={nombre}><dt>{nombre}</dt><dd>{valor || 'Sin dato'}</dd></div>)}</dl>
@@ -225,6 +250,10 @@ function Ficha({ persona: p, datos, acceso, alCambiar, alCerrar }: FichaProps) {
           </>
         )}
       </div>
+      <footer>
+        <button type="button" className="boton-claro" onClick={descargar}><MdDownload />Descargar Excel</button>
+        <button type="button" className="boton-claro" onClick={() => imprimir(<HojaDeVida persona={p} datos={datos} marca={marca} />)}><MdPrint />Imprimir o guardar PDF</button>
+      </footer>
     </Dialogo>
   );
 }

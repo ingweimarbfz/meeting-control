@@ -47,7 +47,7 @@ function avisosDe({ permisos, lider }: Administrador) {
   if (permisos.personal || permisos['resumen-personal']) {
     fuentes.push(api.verAvisosPersonal);
     const pagina = permisos.personal ? '#/admin/personal' : '#/admin/resumen-personal';
-    Object.assign(destinos, { contrato: pagina, soporte: pagina, requisito: pagina });
+    Object.assign(destinos, { contrato: pagina, soporte: pagina, requisito: pagina, chequeo: pagina, vacaciones: pagina });
   }
   return fuentes.length ? { consultar: async (token: string) => juntar(await Promise.all(fuentes.map((ver) => ver(token)))), destinos } : undefined;
 }
@@ -96,7 +96,7 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
             {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
             {actual === 'lideres' && <Lideres acceso={acceso} verListados={Boolean(permisos.listados)} />}
             {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
-            {actual === 'personal' && <TalentoHumano acceso={acceso} personaId={id} eliminar={usuario.total} />}
+            {actual === 'personal' && <TalentoHumano acceso={acceso} marca={marca} personaId={id} eliminar={usuario.total} />}
             {actual === 'resumen-personal' && <PanelPersonal acceso={acceso} abrirFichas={Boolean(permisos.personal)} />}
             {actual === 'cargos' && <Cargos acceso={acceso} />}
             {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
