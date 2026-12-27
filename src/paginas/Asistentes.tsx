@@ -10,6 +10,7 @@ import { Confirmar, Dialogo } from './Dialogo';
 import { CampoFoto } from './CampoFoto';
 import { FichaAsistente, textoUbicacion } from './FichaAsistente';
 import { CampoMedio, describirMedio, MEDIO_VACIO } from './CampoMedio';
+import { ReporteAsistencia } from './ReporteAsistencia';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Props {
@@ -18,11 +19,18 @@ interface Props {
   marca: Configuracion;
 }
 
+const FILTROS = {
+  todos: 'Todos',
+  manual: 'Registros manuales',
+  sinConexion: 'Guardados sin internet',
+  equipo: 'Varios desde el mismo equipo',
+};
+
 export function Asistentes({ acceso, eventoId, marca }: Props) {
   const [eventos, setEventos] = useState<Evento[]>();
   const [asistentes, setAsistentes] = useState<Asistente[]>();
   const [busqueda, setBusqueda] = useState('');
-  const [filtro, setFiltro] = useState('todos');
+  const [filtro, setFiltro] = useState<keyof typeof FILTROS>('todos');
   const [agregando, setAgregando] = useState(false);
   const [porEliminar, setPorEliminar] = useState<Asistente>();
   const [viendo, setViendo] = useState('');
@@ -54,6 +62,11 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
     if (filtro === 'equipo' && !(porEquipo[a.equipoId] > 1)) return false;
     return normalizar(`${a.nombre} ${a.documento} ${a.celular} ${a.correo}`).includes(normalizar(busqueda.trim()));
   });
+
+  const descripcionFiltro = [
+    filtro !== 'todos' && `Filtro: ${FILTROS[filtro].toLowerCase()}.`,
+    busqueda.trim() && `Búsqueda: «${busqueda.trim()}».`,
+  ].filter(Boolean).join(' ');
 
   const eliminar = async (a: Asistente) => {
     setEliminando(true);
@@ -87,19 +100,20 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
 
   return (
     <main>
-      <div className="titulo">
+      {evento && visibles.length > 0 && <ReporteAsistencia evento={evento} marca={marca} personas={visibles} total={asistentes!.length} filtro={descripcionFiltro} />}
+      <div className="titulo no-imprimir">
         <div>
           <h1>{evento?.nombre ?? 'Asistentes'}</h1>
           {evento && <p>{fechaLarga(evento.inicia)}, {evento.lugar}</p>}
         </div>
-        <div className="fila no-imprimir">
+        <div className="fila">
           {acceso.editar && <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>}
           <button className="boton-claro" disabled={!visibles.length} onClick={() => descargar().catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true))}><MdDownload />Descargar Excel</button>
           <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}><MdPrint />Imprimir o guardar PDF</button>
           <button className="boton-icono con-borde" title="Actualizar" aria-label="Actualizar" disabled={!evento} onClick={cargar}><MdRefresh /></button>
         </div>
       </div>
-      <p role="alert" className="aviso error">{error}</p>
+      <p role="alert" className="aviso error no-imprimir">{error}</p>
 
       {agregando && evento && (
         <Manual evento={evento} marca={marca} acceso={acceso} alCerrar={() => setAgregando(false)} alGuardar={() => { setAgregando(false); cargar(); }} />
@@ -115,20 +129,17 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
           <span className="con-icono"><MdSearch /><input type="search" placeholder="Nombre, documento, celular o correo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></span>
         </label>
         <label>Mostrar
-          <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
-            <option value="todos">Todos</option>
-            <option value="manual">Registros manuales</option>
-            <option value="sinConexion">Guardados sin internet</option>
-            <option value="equipo">Varios desde el mismo equipo</option>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value as keyof typeof FILTROS)}>
+            {Object.entries(FILTROS).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
           </select>
         </label>
       </div>
 
-      <section className="tarjeta tabla">
+      <section className="tarjeta tabla no-imprimir">
         <p className="conteo">{asistentes ? `${visibles.length} de ${asistentes.length} asistentes` : !error && 'Cargando asistentes…'}</p>
         {visibles.length > 0 && (
           <table>
-            <thead><tr><th>Persona</th><th>Contacto</th><th>Dirección</th><th>Hora</th><th>Ubicación</th><th className="no-imprimir acciones">Acciones</th></tr></thead>
+            <thead><tr><th>Persona</th><th>Contacto</th><th>Dirección</th><th>Hora</th><th>Ubicación</th><th className="acciones">Acciones</th></tr></thead>
             <tbody>
               {visibles.map((a) => (
                 <tr key={a.id}>
@@ -137,7 +148,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
                   <td>{a.direccion}</td>
                   <td>{hora(a.hora)}{a.sinConexion && <small>Sin internet, por revisar</small>}</td>
                   <td>{textoUbicacion(a)}{a.ubicacion !== 'manual' && a.registradoPor && <small>En la mesa</small>}{!a.registradoPor && porEquipo[a.equipoId] > 1 && <small>{porEquipo[a.equipoId]} desde el mismo equipo</small>}</td>
-                  <td className="no-imprimir acciones">
+                  <td className="acciones">
                     <div>
                       <button className="boton-icono" title="Ver fotografía y datos" aria-label={`Ver fotografía y datos de ${a.nombre}`} onClick={() => setViendo(a.id)}><MdVisibility /></button>
                       {acceso.editar && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>}

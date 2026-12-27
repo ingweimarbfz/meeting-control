@@ -571,7 +571,34 @@ input[type='color'] { padding: 4px; }
   * { animation: none !important; transition: none !important; }
 }
 
+/* Reporte de asistencia: solo existe al imprimir. */
+.reporte { display: none; }
+
 @media print {
+  .reporte { display: block; font-size: 10.5px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .reporte > header { display: flex; align-items: center; justify-content: space-between; gap: 8mm; padding-bottom: 5mm; border-bottom: 3px solid var(--principal); }
+  .reporte > header > div { max-width: 60%; text-align: right; }
+  .reporte > header p { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--principal-texto); }
+  .reporte h1 { margin-top: 1mm; font-size: 19px; }
+  .reporte .logo { max-width: 55mm; max-height: 20mm; }
+  .reporte .logo-inicial { width: 13mm; height: 13mm; }
+  .reporte .logo-texto { font-size: 16px; }
+  .reporte dt, .reporte th { font-size: 8.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--suave); }
+  .reporte dd { font-weight: 600; overflow-wrap: anywhere; }
+  .reporte-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5mm 8mm; margin-top: 5mm; padding: 4mm 5mm; border-left: 4px solid var(--principal); border-radius: 4px; background: var(--principal-50); }
+  .reporte-cifras { display: flex; gap: 3mm; margin-top: 4mm; }
+  .reporte-cifras > div { flex: 1; padding: 2.5mm 3.5mm; border: 1px solid var(--linea); border-radius: 2mm; }
+  .reporte-cifras > div:first-child { border-color: var(--principal); }
+  .reporte-cifras dd { font-size: 17px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .reporte-filtro { margin-top: 3mm; color: var(--tinta-2); }
+  .reporte table { width: 100%; margin-top: 5mm; border-collapse: collapse; }
+  .reporte th { padding: 2mm; text-align: left; background: var(--principal); color: var(--principal-tinta); }
+  .reporte td { padding: 1.8mm 2mm; border-bottom: 1px solid var(--linea); vertical-align: top; overflow-wrap: anywhere; }
+  .reporte tbody tr:nth-child(even) td { background: #fafafb; }
+  .reporte td:first-child { width: 9mm; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .reporte td small { font-size: 9px; }
+  .reporte .reporte-hora { white-space: nowrap; }
+  .reporte > footer { display: flex; justify-content: space-between; gap: 6mm; margin-top: 5mm; padding-top: 2.5mm; border-top: 1px solid var(--linea); font-size: 9px; color: var(--suave); break-inside: avoid; }
   .no-imprimir { display: none !important; }
   .con-menu .cuerpo { margin: 0; }
   .cuerpo > main { padding: 0; }
