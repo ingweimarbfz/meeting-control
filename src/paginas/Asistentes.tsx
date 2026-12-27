@@ -55,13 +55,13 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
   });
 
   const eliminar = async (a: Asistente) => {
-    setError('');
     setEliminando(true);
     try {
       await api.eliminarAsistente(a.id, acceso.token);
       setAsistentes((lista) => lista?.filter((otro) => otro.id !== a.id));
+      acceso.avisar(`Eliminaste el registro de ${a.nombre}.`);
     } catch (e) {
-      setError(acceso.fallo(e));
+      acceso.avisar(acceso.fallo(e), true);
     } finally {
       setEliminando(false);
       setPorEliminar(undefined);
@@ -93,7 +93,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
         </div>
         <div className="fila no-imprimir">
           <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>
-          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargar().catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'))}><MdDownload />Descargar Excel</button>
+          <button className="boton-claro" disabled={!visibles.length} onClick={() => descargar().catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true))}><MdDownload />Descargar Excel</button>
           <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}><MdPrint />Imprimir o guardar PDF</button>
           <button className="boton-icono con-borde" title="Actualizar" aria-label="Actualizar" disabled={!evento} onClick={cargar}><MdRefresh /></button>
         </div>
@@ -184,6 +184,7 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
     setError('');
     try {
       await api.agregarAsistente(evento.id, { ...datos, foto, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
+      acceso.avisar(`${datos.nombre} quedó en el evento.`);
       alGuardar();
     } catch (e) {
       setError(acceso.fallo(e));

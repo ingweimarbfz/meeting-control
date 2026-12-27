@@ -39,6 +39,7 @@ function instalar() {
 
   estrenarColores();
   repartirEnListas();
+  darCodigosAListas();
 
   console.log('Hoja de cálculo: ' + libro.getUrl());
   if (!propiedades.getProperty('GOOGLE_CLIENT_ID')) {

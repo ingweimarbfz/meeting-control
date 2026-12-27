@@ -12,6 +12,8 @@ export interface Configuracion {
   /** Lo que acepta cada persona que un líder agrega a su listado. */
   textoListados: string;
   autorizacionVersion: number;
+  /** Mensaje final del registro con el correo para solicitudes de datos. */
+  mostrarContacto: boolean;
   /** Apagadas aquí, ningún evento las pide ni las ofrece. */
   usarUbicacion: boolean;
   usarFoto: boolean;
@@ -187,10 +189,23 @@ export interface Lista extends Territorio {
   liderId: string;
   nombre: string;
   personas: number;
+  /** El del QR para registrarse. Nunca cambia. */
+  codigo: string;
+  /** Hasta cuándo recibe registros el QR. Vacío: está cerrado. */
+  cierra: string;
+}
+
+/** Lo que ve quien escanea el QR de una lista. */
+export interface ListaPublica extends Territorio {
+  codigo: string;
+  nombre: string;
+  lider: string;
+  cierra: string;
+  abierta: boolean;
 }
 
 /** Sin nombre, el servidor usa el del lugar. */
-export type DatosLista = Territorio & { id?: string; liderId: string; nombre: string };
+export type DatosLista = Territorio & { id?: string; liderId: string; nombre: string; cierra: string };
 
 /** Lo que ve un líder de lo suyo, o un administrador de todos. */
 export interface Listados {
@@ -208,6 +223,32 @@ export interface Integrante extends Omit<Persona, 'mayorDeEdad' | 'autoriza' | '
   lider: string;
   sector: string;
   creadoEn: string;
+  /** Se registró con el QR de la lista. */
+  porQr: boolean;
+  /** Otros líderes que tienen a esta persona, por su documento. */
+  tambienEn: string[];
+}
+
+/** Una persona que está en las listas de más de un líder. */
+export interface Repetida {
+  documento: string;
+  nombre: string;
+  /** Lo que sigue a `lider` falta cuando un líder mira lo de otro. */
+  apariciones: { liderId: string; lider: string; lista?: string; nombre?: string; celular?: string; creadoEn?: string }[];
+}
+
+export interface Aviso {
+  id: string;
+  tipo: 'repetida' | 'nueva';
+  titulo: string;
+  mensaje: string;
+  fecha: string;
+}
+
+export interface Avisos {
+  /** Puede ser mayor que los avisos enviados, que son los más recientes. */
+  total: number;
+  avisos: Aviso[];
 }
 
 export type DatosIntegrante = Persona & Territorio & { id?: string; listaId: string };
@@ -273,6 +314,8 @@ export const api = {
   verConfiguracion: () => pedir<Configuracion>('configuracion.ver'),
   verEvento: (codigo: string) => pedir<EventoPublico>('evento.ver', { codigo }),
   registrar: (registro: Registro, token?: string) => pedir<Recibo>('asistencia.registrar', registro, token),
+  verLista: (codigo: string) => pedir<ListaPublica>('lista.ver', { codigo }),
+  registrarEnLista: (datos: Persona & Territorio & { id: string; codigo: string }) => pedir<{ hora: string }>('lista.registrar', datos),
   verMesa: (token: string) => pedir<Administrador>('mesa.ver', {}, token),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
   listarAdministradores: (token: string) => pedir<CuentaAdministrador[]>('administradores.listar', {}, token),
@@ -298,6 +341,8 @@ export const api = {
   guardarPerfil: (datos: DatosLider, token: string) => pedir<PerfilLider>('lider.perfil', datos, token),
   // `propio` usa las acciones del líder, que solo alcanzan sus listas.
   verResumenLideres: (propio: boolean, token: string) => pedir<ResumenLideres>(propio ? 'lider.panel' : 'lideres.panel', {}, token),
+  verRepetidas: (propio: boolean, token: string) => pedir<Repetida[]>(propio ? 'lider.repetidas' : 'lideres.repetidas', {}, token),
+  verAvisos: (propio: boolean, token: string) => pedir<Avisos>(propio ? 'lider.avisos' : 'avisos.ver', {}, token),
   verListados: (propio: boolean, token: string) => pedir<Listados>(propio ? 'lider.listados' : 'listados.ver', {}, token),
   guardarLista: (propio: boolean, datos: DatosLista, token: string) => pedir<Lista>(propio ? 'lider.guardarLista' : 'listas.guardar', datos, token),
   eliminarLista: (propio: boolean, id: string, token: string) => pedir<{ id: string }>(propio ? 'lider.eliminarLista' : 'listas.eliminar', { id }, token),

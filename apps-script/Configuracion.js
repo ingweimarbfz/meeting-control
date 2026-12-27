@@ -15,6 +15,8 @@ const CONFIGURACION_INICIAL = {
     'Autorizo que mis datos de contacto se guarden en el listado de mi líder para recibir información de la organización. ' +
     'Puedo consultar, corregir o eliminar mis datos escribiendo al correo de contacto.',
   autorizacionVersion: 1,
+  // El mensaje al final del registro que dice a qué correo escribir por los datos.
+  mostrarContacto: true,
   // Lo que se puede pedir al registrarse. Cada evento elige entre lo que esté encendido.
   usarUbicacion: true,
   usarFoto: true,
@@ -28,7 +30,7 @@ const CONFIGURACION_INICIAL = {
 };
 const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
 // Cambia el número al agregar claves: la versión publicada antes pudo dejar una copia sin ellas.
-const CACHE_CONFIGURACION = 'configuracion_2';
+const CACHE_CONFIGURACION = 'configuracion_3';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
@@ -86,6 +88,7 @@ function validarConfiguracion(datos) {
     textoAutorizacion: texto('textoAutorizacion', 4000),
     // Una web anterior no envía este texto: conserva el inicial.
     textoListados: texto('textoListados', 4000) || CONFIGURACION_INICIAL.textoListados,
+    mostrarContacto: datos.mostrarContacto !== false,
     usarUbicacion: datos.usarUbicacion !== false,
     usarFoto: datos.usarFoto !== false,
     modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',

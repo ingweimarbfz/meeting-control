@@ -3,6 +3,7 @@ import { MdBadge, MdContactPhone, MdContacts, MdContentCopy, MdHowToReg, MdLocat
 import { api, type ResumenLideres } from '../api';
 import { Barras, Cifra, Dona, Evolucion, numero, porcentaje, Tarjeta } from './Graficas';
 import type { Acceso } from './Marco';
+import { Repetidas } from './Repetidas';
 
 const filas = (totales: Record<string, number>) => Object.entries(totales).map(([nombre, valor]) => ({ nombre, valor }));
 const cantidad = (total: number, una: string, varias: string) => `${numero(total)} ${total === 1 ? una : varias}`;
@@ -27,12 +28,12 @@ export function PanelLideres({ acceso, propio = false }: { acceso: Acceso; propi
       {resumen && !resumen.registros && (
         <section className="tarjeta vacio"><MdContacts /><p>{propio ? 'Cuando agregues personas verás aquí el resumen.' : 'Cuando los líderes agreguen personas verás aquí el resumen.'}</p></section>
       )}
-      {resumen && resumen.registros > 0 && <Contenido resumen={resumen} propio={propio} />}
+      {resumen && resumen.registros > 0 && <Contenido resumen={resumen} acceso={acceso} propio={propio} />}
     </main>
   );
 }
 
-function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boolean }) {
+function Contenido({ resumen, acceso, propio }: { resumen: ResumenLideres; acceso: Acceso; propio: boolean }) {
   const { lideres, registros, personas } = resumen;
   const conListado = lideres.filter((l) => l.personas > 0).length;
   const total = Object.keys(resumen.ciudades).length;
@@ -45,8 +46,9 @@ function Contenido({ resumen, propio }: { resumen: ResumenLideres; propio: boole
         <Cifra icono={<MdLocationCity />} nombre="Municipios" valor={total} pie={cantidad(Object.keys(resumen.departamentos).length, 'departamento', 'departamentos')} />
         <Cifra icono={<MdHowToReg />} nombre="Han ido a un evento" valor={resumen.asistieron} pie={`${porcentaje(resumen.asistieron, personas)} % de las personas`} />
         <Cifra icono={<MdContactPhone />} nombre="Con celular o correo" valor={contacto} pie={`${porcentaje(contacto, registros)} % de los registros`} />
-        {!propio && <Cifra icono={<MdContentCopy />} nombre="Con más de un líder" valor={resumen.repetidas} pie="El mismo documento en listas de varios" />}
+        <Cifra icono={<MdContentCopy />} nombre="Con más de un líder" valor={resumen.repetidas} pie={propio ? 'De tus listas, también con otro líder' : 'El mismo documento en listas de varios'} />
       </dl>
+      <Repetidas acceso={acceso} propio={propio} />
 
       <div className="tablero">
         <Evolucion

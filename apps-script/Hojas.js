@@ -21,9 +21,9 @@ const HOJAS = {
   Personas: [
     'id', 'lider_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
     'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'mayor_de_edad', 'autorizacion_version', 'autorizado_en',
-    'creado_en', 'actualizado_en', 'lista_id',
+    'creado_en', 'actualizado_en', 'lista_id', 'origen',
   ],
-  Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en'],
+  Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en', 'codigo', 'cierra'],
   Configuracion: ['clave', 'valor'],
   Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en'],
 };

@@ -6,7 +6,9 @@ function verListados(lider) {
   const lideres = {};
   leerFilas('Lideres').forEach((fila) => { lideres[fila.id] = fila; });
   const propias = (fila) => !lider || fila.lider_id === lider.id;
-  const personas = leerFilas('Personas').filter(propias);
+  const todas = leerFilas('Personas');
+  const personas = todas.filter(propias);
+  const porDocumento = agruparPorDocumento(todas);
   const totales = contar(personas, (fila) => fila.lista_id);
   return {
     lideres: Object.values(lideres)
@@ -17,7 +19,7 @@ function verListados(lider) {
       .filter(propias)
       .map((fila) => listaParaPanel(fila, totales[fila.id]))
       .sort((a, b) => a.nombre.localeCompare(b.nombre)),
-    personas: personas.map((fila) => personaParaPanel(fila, lideres[fila.lider_id])).reverse(),
+    personas: personas.map((fila) => personaParaPanel(fila, lideres[fila.lider_id], otrosLideres(fila, porDocumento[fila.documento], lideres))).reverse(),
   };
 }
 
@@ -31,7 +33,14 @@ function listaParaPanel(fila, personas) {
     zonaTipo: fila.zona_tipo,
     zonaNombre: fila.zona_nombre,
     personas: personas || 0,
+    codigo: fila.codigo,
+    cierra: fila.cierra || '',
   };
+}
+
+/** Nombres de los otros líderes que tienen a esta persona, por su documento. */
+function otrosLideres(persona, mismas, lideres) {
+  return mismas.filter((fila) => fila.lider_id !== persona.lider_id && lideres[fila.lider_id]).map((fila) => lideres[fila.lider_id].nombre);
 }
 
 /** "Barrio La Morena", o "Casco urbano de Rionegro" si la zona no tiene nombre propio. */
@@ -42,7 +51,10 @@ function nombreDeLugar(lugar) {
 
 function guardarLista(datos, lider) {
   const lugar = validarTerritorio(datos, true);
+  if (datos.cierra && Number.isNaN(Date.parse(datos.cierra))) throw errorApi('datos_invalidos', 'Escribe una fecha de cierre válida.');
   const campos = Object.assign({ nombre: textoCorto(datos.nombre, 80).replace(/\s+/g, ' ') || nombreDeLugar(lugar) }, lugar);
+  // Una web anterior no envía la fecha: se conserva la que hay.
+  if (datos.cierra !== undefined) campos.cierra = datos.cierra ? new Date(datos.cierra).toISOString() : '';
   if (lider && !perfilCompleto(lider)) throw errorApi('perfil_incompleto', 'Completa tus datos antes de crear una lista.');
   return conBloqueo(() => {
     const listas = leerFilas('Listas');
@@ -53,7 +65,7 @@ function guardarLista(datos, lider) {
       throw errorApi('ya_registrado', 'Ya hay una lista llamada «' + campos.nombre + '». Escribe otro nombre.');
     }
     if (!actual) {
-      const nueva = Object.assign(campos, { id: Utilities.getUuid(), lider_id: liderId, creado_en: new Date().toISOString() });
+      const nueva = Object.assign(campos, { id: Utilities.getUuid(), lider_id: liderId, creado_en: new Date().toISOString(), codigo: codigoNuevo(listas.map((fila) => fila.codigo)) });
       agregarFila('Listas', nueva);
       return listaParaPanel(nueva);
     }

@@ -8,6 +8,7 @@ import { Avatar } from './Avatar';
 import { BotonGoogle } from './BotonGoogle';
 import { Marca } from './Marca';
 import { Mensaje } from './Mensaje';
+import { PieContacto } from './PieContacto';
 import { Registro } from './Registro';
 
 export function Evento({ codigo, marca }: { codigo: string; marca: Configuracion }) {
@@ -62,11 +63,7 @@ export function Evento({ codigo, marca }: { codigo: string; marca: Configuracion
             <Registro evento={evento} marca={marca} mesa={{ token: mesa.token, alVencer: () => setMesa({ ...mesa, vencida: true }) }} />
           </div>
         )}
-        {marca.correoDatos && (
-          <p className="pie">
-            Para consultar, corregir o eliminar tus datos escribe a <a href={`mailto:${marca.correoDatos}`}>{marca.correoDatos}</a>.
-          </p>
-        )}
+        <PieContacto marca={marca} />
       </main>
     </div>
   );

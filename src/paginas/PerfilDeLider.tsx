@@ -12,17 +12,15 @@ interface Props {
 export function PerfilDeLider({ acceso, lider, alGuardar }: Props) {
   const [datos, setDatos] = useState(lider);
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setGuardando(true);
-    setAviso(undefined);
     try {
       alGuardar(await api.guardarPerfil(datos, acceso.token));
-      setAviso({ texto: 'Cambios guardados.' });
+      acceso.avisar('Cambios guardados.');
     } catch (error) {
-      setAviso({ texto: acceso.fallo(error), error: true });
+      acceso.avisar(acceso.fallo(error), true);
     } finally {
       setGuardando(false);
     }
@@ -38,9 +36,8 @@ export function PerfilDeLider({ acceso, lider, alGuardar }: Props) {
       </div>
       <form className="tarjeta campos ancho" onSubmit={guardar}>
         <div className="rejilla">
-          <CamposLider datos={datos} sectores={lider.sectores} cambiar={(cambio) => { setAviso(undefined); setDatos((actual) => ({ ...actual, ...cambio })); }} />
+          <CamposLider datos={datos} sectores={lider.sectores} cambiar={(cambio) => { setDatos((actual) => ({ ...actual, ...cambio })); }} />
         </div>
-        <p role="status" className={aviso?.error ? 'aviso error' : 'aviso'}>{aviso?.texto}</p>
         <div className="fila"><button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : lider.completo ? 'Guardar cambios' : 'Guardar y empezar'}</button></div>
       </form>
     </main>

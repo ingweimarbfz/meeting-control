@@ -3,7 +3,7 @@ import { MdCheckCircle, MdCloudOff, MdPersonAdd } from 'react-icons/md';
 import { api, ErrorApi, type Configuracion, type EventoPublico, type Registro as DatosRegistro } from '../api';
 import { hora } from '../fechas';
 import { leerIdentidad } from '../google';
-import { agregarPendiente, equipoId, esTemporal, verPendientes } from '../local';
+import { agregarPendiente, conReintentos, equipoId, esTemporal, verPendientes } from '../local';
 import { ErrorUbicacion, pedirUbicacion } from '../ubicacion';
 import { BotonGoogle } from './BotonGoogle';
 import { CampoFoto } from './CampoFoto';
@@ -62,7 +62,7 @@ export function Registro({ evento, marca, mesa }: Props) {
         autorizacionVersion: marca.autorizacionVersion,
       };
       try {
-        const { numero, hora, restantes } = await enviar(registro, mesa?.token);
+        const { numero, hora, restantes } = await conReintentos(() => api.registrar(registro, mesa?.token));
         setResultado({ nombre: datos.nombre, numero, hora, restantes });
       } catch (fallo) {
         if (!esTemporal(fallo)) throw fallo;
@@ -152,16 +152,4 @@ export function Registro({ evento, marca, mesa }: Props) {
       {pideUbicacion && <p className="nota">Al registrarte, el navegador pedirá tu ubicación para confirmar que estás en el evento.</p>}
     </form>
   );
-}
-
-/** Reintenta cuando muchas personas se registran a la vez. */
-async function enviar(registro: DatosRegistro, token?: string) {
-  for (let intento = 1; ; intento++) {
-    try {
-      return await api.registrar(registro, token);
-    } catch (error) {
-      if (!esTemporal(error) || !navigator.onLine || intento === 3) throw error;
-      await new Promise((listo) => setTimeout(listo, intento * 1500 + Math.random() * 1500));
-    }
-  }
 }

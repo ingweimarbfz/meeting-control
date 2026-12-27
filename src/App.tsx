@@ -3,6 +3,7 @@ import { api, type Configuracion } from './api';
 import { conCopia } from './local';
 import { variablesDeMarca } from './marca';
 import { Evento } from './paginas/Evento';
+import { ListaPublica } from './paginas/ListaPublica';
 import { Mensaje } from './paginas/Mensaje';
 
 // Los asistentes no descargan el panel ni el mapa.
@@ -38,6 +39,7 @@ export function App() {
   if (seccion === 'admin') pagina = <Admin seccion={detalle} id={id} marca={marca} alCambiarMarca={setMarca} />;
   else if (seccion === 'lider') pagina = <Lider seccion={detalle} marca={marca} />;
   else if (seccion === 'e' && detalle) pagina = <Evento key={detalle} codigo={detalle} marca={marca} />;
+  else if (seccion === 'l' && detalle) pagina = <ListaPublica key={detalle} codigo={detalle} marca={marca} />;
   else pagina = <Mensaje titulo={marca.nombre} texto="Para registrar tu asistencia, escanea el código QR del evento." />;
   return <div className="sitio" style={variablesDeMarca(marca)}><Suspense fallback={<Mensaje titulo="Cargando…" />}>{pagina}</Suspense></div>;
 }

@@ -35,6 +35,8 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
       seccion={seccion}
       marca={marca}
       entrar={api.verSesion}
+      consultarAvisos={(token) => api.verAvisos(false, token)}
+      destinos={{ repetida: '#/admin/resumen-lideres/repetidas', nueva: '#/admin/listados' }}
     >
       {(acceso, admin, actual) => (
         <>

@@ -59,6 +59,11 @@ function agregarAsistente(datos, admin) {
   );
 }
 
+/** `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite. */
+function guardarAsistente(evento, asistente, maximo) {
+  return guardarEnTurno({ maximo: maximo || 0, asistente: Object.assign(asistente, { evento_id: evento.id }) });
+}
+
 // Puestos de la cola en la caché. Apps Script atiende como máximo 30 solicitudes a la vez.
 const PUESTOS = Array.from({ length: 200 }, (_valor, i) => 'cola_' + i);
 const SEGUNDOS_EN_COLA = 60;
@@ -70,11 +75,11 @@ const SEGUNDOS_EN_COLA = 60;
  *
  * La cola solo ahorra tiempo: si un puesto se pierde o se pisa, su solicitud no
  * encuentra respuesta y guarda el registro ella misma al obtener el turno.
- * `maximo` es el límite de registros del mismo equipo en el evento; 0 es sin límite.
+ * La solicitud trae un `asistente` de un evento o una `persona` que se registra en una lista.
  */
-function guardarAsistente(evento, asistente, maximo) {
+function guardarEnTurno(solicitud) {
   const cache = CacheService.getScriptCache();
-  const propia = { turno: Utilities.getUuid(), maximo: maximo || 0, asistente: Object.assign(asistente, { evento_id: evento.id }) };
+  const propia = Object.assign({ turno: Utilities.getUuid() }, solicitud);
   const encolar = () =>
     cache.put(PUESTOS[Math.floor(Math.random() * PUESTOS.length)], JSON.stringify(propia), SEGUNDOS_EN_COLA);
   encolar();
@@ -113,15 +118,21 @@ function guardarLote(propia, cache) {
   // Se vacían de una vez, para no borrar a quien ocupe un puesto mientras se escribe.
   cache.removeAll(Object.keys(cola));
   const ajenas = Object.values(cola).map((texto) => JSON.parse(texto)).filter((otra) => otra.turno !== propia.turno);
-  const filas = leerFilas('Asistentes');
-  const guardadas = filas.length;
+  const solicitudes = [propia].concat(ajenas);
   const respuestas = {};
-  [propia].concat(ajenas).forEach((solicitud) => {
-    respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolver(solicitud, filas));
-  });
-  const nuevas = filas.slice(guardadas);
-  guardarFotos(nuevas.filter((fila) => fila.foto));
-  agregarFilas('Asistentes', nuevas);
+  const guardarNuevas = (nombre, suyas, resolverUna, antes) => {
+    if (!suyas.length) return;
+    const filas = leerFilas(nombre);
+    const guardadas = filas.length;
+    suyas.forEach((solicitud) => {
+      respuestas['respuesta_' + solicitud.turno] = JSON.stringify(resolverUna(solicitud, filas));
+    });
+    const nuevas = filas.slice(guardadas);
+    if (antes) antes(nuevas);
+    agregarFilas(nombre, nuevas);
+  };
+  guardarNuevas('Asistentes', solicitudes.filter((s) => s.asistente), resolver, (nuevas) => guardarFotos(nuevas.filter((fila) => fila.foto)));
+  guardarNuevas('Personas', solicitudes.filter((s) => s.persona), resolverPersona);
   // Nadie recibe una confirmación antes de que su registro esté en la hoja.
   SpreadsheetApp.flush();
   cache.putAll(respuestas, SEGUNDOS_EN_COLA);

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { MdContacts, MdDelete, MdDownload, MdEdit, MdPersonAdd, MdPlaylistAdd, MdSearch } from 'react-icons/md';
+import { MdContacts, MdDelete, MdDownload, MdEdit, MdPeopleAlt, MdPersonAdd, MdPlaylistAdd, MdSearch } from 'react-icons/md';
 import { api, type Configuracion, type Integrante, type Lista, type Listados, type PerfilLider } from '../api';
 import { conFecha, descargarExcel } from '../excel';
 import { fechaCorta, fechaYHora } from '../fechas';
 import { normalizar } from '../texto';
+import { AficheDeLista } from './AficheDeLista';
 import { Avatar } from './Avatar';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 import { CamposTerritorio, describirZona } from './CamposTerritorio';
@@ -29,6 +30,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
   const [busqueda, setBusqueda] = useState('');
   const [editando, setEditando] = useState<Integrante | 'nueva'>();
   const [editandoLista, setEditandoLista] = useState<Lista | 'nueva'>();
+  const [verQr, setVerQr] = useState('');
   const [porEliminar, setPorEliminar] = useState<{ persona: Integrante } | { lista: Lista }>();
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
@@ -50,45 +52,64 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
     && normalizar(`${p.nombre} ${p.documento} ${p.celular} ${p.correo} ${p.zonaNombre}`).includes(normalizar(busqueda.trim())));
 
   const eliminar = async (que: NonNullable<typeof porEliminar>) => {
-    setError('');
     setEliminando(true);
     try {
       if ('persona' in que) {
         await api.eliminarPersona(propio, que.persona.id, acceso.token);
         setListados((l) => l && { ...l, personas: l.personas.filter((otra) => otra.id !== que.persona.id) });
+        acceso.avisar(`${que.persona.nombre} ya no está en la lista.`);
       } else {
         await api.eliminarLista(propio, que.lista.id, acceso.token);
         setListados((l) => l && { ...l, listas: l.listas.filter((otra) => otra.id !== que.lista.id) });
         setEnLista('');
+        acceso.avisar(`Eliminaste la lista ${que.lista.nombre}.`);
       }
     } catch (e) {
-      setError(acceso.fallo(e));
+      acceso.avisar(acceso.fallo(e), true);
     } finally {
       setEliminando(false);
       setPorEliminar(undefined);
     }
   };
 
+  const cambiarLista = (lista: Lista) => setListados((l) => l && { ...l, listas: [...l.listas.filter((otra) => otra.id !== lista.id), lista] });
   const guardada = (lista: Lista) => {
-    setListados((l) => l && { ...l, listas: [...l.listas.filter((otra) => otra.id !== lista.id), lista] });
+    cambiarLista(lista);
     setEnLista(lista.id);
     setEditandoLista(undefined);
+    acceso.avisar(`Guardaste la lista ${lista.nombre}.`);
+    if (editandoLista === 'nueva') setVerQr(lista.id);
     // Al corregir el lugar, el servidor también lo cambia en las personas.
-    if (editandoLista !== 'nueva') cargar();
+    else cargar();
   };
 
   const descargar = () => descargarExcel(
     conFecha(lider ? `Listas de ${lider.nombre}` : 'Listas de líderes'),
-    [['Líder', 26], ['Sector', 18], ['Lista', 26], ['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Tipo de zona', 16], ['Zona', 22], ['Agregada', 26]],
-    visibles.map((p) => [p.lider, p.sector, nombreDeLista(p.listaId), p.nombre, p.documento, p.sexo, p.celular, p.correo, p.direccion, p.departamento, p.ciudad, p.zonaTipo, p.zonaNombre, fechaYHora(p.creadoEn)]),
-  ).catch(() => setError('No pudimos crear el archivo de Excel. Intenta de nuevo.'));
+    [['Líder', 26], ['Sector', 18], ['Lista', 26], ['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Departamento', 20], ['Ciudad', 20], ['Tipo de zona', 16], ['Zona', 22], ['Agregada', 26], ['Por QR', 10], ['También está con', 30]],
+    visibles.map((p) => [p.lider, p.sector, nombreDeLista(p.listaId), p.nombre, p.documento, p.sexo, p.celular, p.correo, p.direccion, p.departamento, p.ciudad, p.zonaTipo, p.zonaNombre, fechaYHora(p.creadoEn), p.porQr ? 'Sí' : 'No', p.tambienEn.join(', ')]),
+  ).catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true));
+
+  const conQr = listas.find((l) => l.id === verQr);
+  if (conQr) {
+    return (
+      <AficheDeLista
+        lista={conQr}
+        lider={listados!.lideres.find((l) => l.id === conQr.liderId)?.nombre ?? ''}
+        propio={propio}
+        marca={marca}
+        acceso={acceso}
+        alCambiar={cambiarLista}
+        alVolver={() => { setVerQr(''); cargar(); }}
+      />
+    );
+  }
 
   return (
     <main>
       <div className="titulo">
         <div>
           <h1>{propio ? 'Mis listas' : 'Listados'}</h1>
-          <p>{propio ? 'Una lista por barrio, vereda o grupo. Solo tú y el administrador las ven.' : 'Las listas de cada líder y las personas a su cargo.'}</p>
+          <p>{propio ? 'Una lista por barrio, vereda o grupo. Agrega a cada persona o comparte el QR para que se registren solas.' : 'Las listas de cada líder y las personas a su cargo.'}</p>
         </div>
         <div className="fila">
           {propio && listas.length > 0 && <button className="boton" onClick={() => setEditando('nueva')}><MdPersonAdd />Agregar persona</button>}
@@ -125,6 +146,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
               elegida={enLista}
               alElegir={setEnLista}
               alCrear={() => setEditandoLista('nueva')}
+              alVerQr={(lista) => setVerQr(lista.id)}
               alEditar={setEditandoLista}
               alEliminar={(lista) => setPorEliminar({ lista })}
             />
@@ -149,10 +171,10 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
                 <tbody>
                   {visibles.map((p) => (
                     <tr key={p.id}>
-                      <th scope="row"><div className="persona"><Avatar nombre={p.nombre} /><span>{p.nombre}<small>Doc. {p.documento}, {p.sexo}</small></span></div></th>
+                      <th scope="row"><div className="persona"><Avatar nombre={p.nombre} /><span>{p.nombre}<small>Doc. {p.documento}, {p.sexo}</small>{p.tambienEn.length > 0 && <small className="tambien"><MdPeopleAlt />También con {p.tambienEn.join(', ')}</small>}</span></div></th>
                       <td>{p.celular || 'Sin celular'}<small>{p.correo}</small></td>
                       <td>{p.ciudad}, {p.departamento}<small>{[describirZona(p), p.direccion].filter(Boolean).join(', ')}</small></td>
-                      <td className="de-lista">{nombreDeLista(p.listaId) || 'Sin asignar'}</td>
+                      <td className="de-lista">{nombreDeLista(p.listaId) || 'Sin asignar'}{p.porQr && <small>Registrada por QR</small>}</td>
                       <td>{propio ? fechaCorta(p.creadoEn) : <>{p.lider}<small>{p.sector}</small></>}</td>
                       <td className="acciones">
                         <div>
@@ -240,26 +262,27 @@ function Formulario({ persona, lider, listas, enLista, marca, acceso, alCerrar, 
     };
   });
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
+  const [error, setError] = useState('');
   const cambiar = (cambio: Partial<typeof datos>) => setDatos((actual) => ({ ...actual, ...cambio }));
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     const otra = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'otra';
     setGuardando(true);
-    setAviso(undefined);
+    setError('');
     try {
       const guardada = await api.guardarPersona(Boolean(lider), { ...datos, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
       alGuardar(guardada);
+      const otros = guardada.tambienEn.join(', ');
+      acceso.avisar(`${guardada.nombre} quedó en la lista.${otros && ` También está con: ${otros}.`}`);
       if (!otra) {
         alCerrar();
         return;
       }
       // La lista y el territorio se conservan para la siguiente persona.
       cambiar(PERSONA_VACIA);
-      setAviso({ texto: `${guardada.nombre} quedó en la lista.` });
     } catch (e) {
-      setAviso({ texto: acceso.fallo(e), error: true });
+      setError(acceso.fallo(e));
     }
     setGuardando(false);
   };
@@ -291,7 +314,7 @@ function Formulario({ persona, lider, listas, enLista, marca, acceso, alCerrar, 
               </label>
             </>
           )}
-          <p role="status" className={aviso?.error ? 'aviso error' : 'aviso'}>{aviso?.texto}</p>
+          <p role="alert" className="aviso error">{error}</p>
         </div>
         <footer>
           <button type="button" className="boton-claro" onClick={alCerrar}>{persona ? 'Cancelar' : 'Cerrar'}</button>
