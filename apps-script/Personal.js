@@ -62,6 +62,7 @@ function verPersonal(usuario) {
     niveles: NIVELES_EDUCATIVOS,
     secciones: SECCIONES_REQUISITO,
     tiposContrato: TIPOS_DE_CONTRATO.map(([grupo, nombre, exigeFin]) => ({ grupo, nombre, exigeFin })),
+    tiposVacaciones: TIPOS_DE_VACACIONES,
     megasMaximas: MEGAS_MAXIMAS,
     requisitos: vinculacion.requisitos,
     cargos: leerFilas('Cargos').map((fila) => cargoParaPanel(fila)).sort(porNombre),

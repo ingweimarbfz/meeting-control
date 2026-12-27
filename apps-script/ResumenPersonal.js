@@ -3,6 +3,7 @@
  * limita a los equipos que alcanza cada usuario. Solo cuentan las personas activas.
  */
 const MAXIMO_EN_CORREO = 40;
+const DIAS_PARA_SALIR = 15;
 
 const enPalabras = (cantidad, uno, varios) => cantidad + ' ' + (cantidad === 1 ? uno : varios);
 const fechaEscrita = (fecha) => fecha.split('-').reverse().join('/');
@@ -35,6 +36,18 @@ function pendientesDe(persona) {
     agregar('requisito', persona.id + '-' + faltan.map(({ id }) => id.slice(0, 8)).sort().join(''), faltan.length > 2
       ? 'Faltan ' + faltan.length + ' requisitos obligatorios'
       : 'Falta ' + faltan.map(({ nombre }) => nombre).join(' y '), true);
+  }
+  if (!chequeoAlDia(persona.chequeos)) {
+    const [ultimo] = persona.chequeos;
+    agregar('chequeo', ultimo ? ultimo.id : persona.id + '-sin', ultimo ? 'La última lista de chequeo tiene más de un año' : 'No tiene lista de chequeo', false);
+  }
+  const { saldo, proximas } = persona.vacaciones;
+  if (saldo >= DIAS_POR_ANIO) {
+    const periodos = Math.floor(saldo / DIAS_POR_ANIO);
+    agregar('vacaciones', persona.id + '-' + periodos, 'Acumula ' + Math.floor(saldo) + ' días de vacaciones', periodos > 1);
+  }
+  if (proximas && proximas <= sumarDias(hoyEnColombia(), DIAS_PARA_SALIR)) {
+    agregar('vacaciones', persona.id + '-' + proximas, 'Sale a vacaciones el ' + fechaEscrita(proximas), false, proximas);
   }
   return pendientes;
 }
@@ -71,6 +84,11 @@ function verResumenPersonal(usuario) {
     soportesVencidos: pendientes.filter(({ tipo, vence }) => tipo === 'soporte' && vence < hoyEnColombia()).length,
     requisitosFaltantes: activas.reduce((suma, { cumplimiento }) =>
       suma + cumplimiento.requisitos.filter(({ obligatorio, estado }) => obligatorio && estado === 'faltante').length, 0),
+    sinChequeo: activas.filter(({ chequeos }) => !chequeoAlDia(chequeos)).length,
+    // Solo quienes tienen contrato laboral, primero el que más acumula.
+    vacaciones: activas.filter(({ vacaciones }) => vacaciones.aplica)
+      .map(({ id, nombres, apellidos, vacaciones }) => ({ id, nombre: nombres + ' ' + apellidos, saldo: vacaciones.saldo, proximas: vacaciones.proximas }))
+      .sort((a, b) => b.saldo - a.saldo),
     cargos: agrupar('Cargos', 'cargoId'),
     jefes: agrupar('Jefes', 'jefeId'),
     pendientes,

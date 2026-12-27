@@ -148,16 +148,26 @@ Control del personal vinculado, con los permisos de «Usuarios y permisos».
 - Los archivos quedan en la carpeta privada «Talento Humano: contratos y soportes» del Drive de la cuenta dueña y ocupan su espacio. No la compartas: la aplicación los entrega solo a quien alcanza el equipo de la persona. Lo que se reemplaza o se elimina pasa 30 días en la papelera.
 - El permiso de Drive que se pide solo alcanza los archivos que crea esta aplicación.
 
+### Lista de chequeo y vacaciones
+
+- La **lista de chequeo** es una constancia fechada de quién revisó la carpeta de una persona. Viene marcada según los soportes cargados y se corrige antes de guardar. No se edita: se hace otra, y solo un administrador la borra. No cumple si falla un requisito obligatorio; lo que no aplica exige explicar por qué.
+- Las **vacaciones** son solo para contratos laborales en curso: término indefinido, término fijo, obra o labor, y nombramiento. Se causan 15 días hábiles por año, en meses de 30 días, desde que trabaja sin interrupción. La prestación de servicios no las genera.
+- El regreso se calcula sin domingos ni festivos de Colombia, incluido el del 9 de julio (Ley 2578 de 2026). El sábado cuenta como hábil solo si se marca que la persona lo trabaja.
+- En dinero se registra hasta la mitad de lo causado. Es un control interno: no liquida valores ni reemplaza la revisión de quien maneja la nómina, y el nombramiento puede tener reglas propias.
+- El **listado** y cada **hoja de vida** salen con el logo en Excel, o en PDF al imprimir. Cada lista de chequeo también se imprime, con espacio para firmas.
+
 ### Dashboard, avisos y correo semanal
 
 - **Dashboard de personal** es un módulo aparte: se puede dar sin las hojas de vida. Muestra solo los equipos que alcanza cada usuario y solo cuenta a las personas activas.
-- La campana avisa de contratos y soportes vencidos o a 30 días de vencer, de quien no tiene contrato y de los requisitos obligatorios que faltan.
+- La campana avisa de contratos y soportes vencidos o a 30 días de vencer, de quien no tiene contrato, de los requisitos obligatorios que faltan, de quien no tiene lista de chequeo en el último año, de quien acumula 15 días de vacaciones o más y de quien sale en los próximos 15 días.
 - Los lunes llega un correo con esos pendientes a quienes pueden ver las hojas de vida, si los hay. Se apaga en **Configuración**. Usa el mismo cupo diario de los correos de ingreso.
 
 El correo se activa una sola vez, a mano para no pedir otro permiso de Google:
 
 1. En el editor de Apps Script, abre **Activadores** y añade uno: función `enviarResumenPersonal`, implementación **Principal** (el código guardado), según tiempo, semanal, lunes, de 7 a 8 a. m.
 2. Para que el correo lleve un botón, agrega en **Configuración del proyecto** la propiedad `SITIO_WEB` con la dirección de la web, terminada en `/`.
+
+Al actualizar desde una versión sin listas de chequeo ni vacaciones, ejecuta `instalar` **antes** de crear la versión nueva: agrega sus dos pestañas.
 
 Al actualizar desde una versión sin contratos ni soportes, reemplaza también `appsscript.json` y ejecuta `instalar` para aceptar el permiso de Drive **antes** de crear la versión nueva; sin él, el servidor deja de responder.
 

@@ -14,7 +14,7 @@ const MODULOS = {
   lideres: { nombre: 'Líderes', detalle: 'Crear líderes y darles acceso' },
   listados: { nombre: 'Listados', detalle: 'Listas y datos personales de todos los líderes' },
   'resumen-personal': { nombre: 'Dashboard de personal', detalle: 'Talento Humano: contratos, cumplimiento y pendientes del personal', soloVer: true },
-  personal: { nombre: 'Hojas de vida', detalle: 'Talento Humano: datos, contratos y soportes del personal vinculado' },
+  personal: { nombre: 'Hojas de vida', detalle: 'Talento Humano: datos, contratos, soportes, chequeos y vacaciones del personal vinculado' },
   cargos: { nombre: 'Cargos y requisitos', detalle: 'Talento Humano: cargos, lo que exige cada uno y jefes' },
   configuracion: { nombre: 'Configuración', detalle: 'Nombre, colores, textos y reglas de registro' },
 };

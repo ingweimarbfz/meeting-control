@@ -57,6 +57,12 @@ const ACCIONES = {
   'soportes.eliminar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => eliminarConArchivo('Soportes', datos, usuario) },
   'soportes.verificar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => verificarSoporte(datos, usuario) },
   'soportes.archivo': { modulo: 'personal', nivel: 'ver', ejecutar: (datos, usuario) => verArchivo('Soportes', datos, usuario) },
+  'chequeos.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarChequeo(datos, usuario) },
+  // Sin módulo: es una constancia, y solo la borra quien tiene acceso total.
+  'chequeos.eliminar': { ejecutar: (datos, usuario) => eliminarDePersona('Chequeos', datos, usuario) },
+  'vacaciones.calcular': { modulo: 'personal', nivel: 'editar', ejecutar: (datos) => validarVacaciones(datos) },
+  'vacaciones.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarVacaciones(datos, usuario) },
+  'vacaciones.eliminar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => eliminarDePersona('Vacaciones', datos, usuario) },
   'cargos.ver': { modulo: 'cargos', nivel: 'ver', ejecutar: () => verCargos() },
   'cargos.guardar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos, usuario) => guardarCargo(datos, usuario) },
   'cargos.eliminar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos) => eliminarCargo(datos.id) },

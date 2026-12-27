@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MdAssignmentLate, MdClose, MdDescription, MdFactCheck, MdNotifications, MdPeopleAlt, MdPersonAdd, MdRefresh } from 'react-icons/md';
+import { MdAssignmentLate, MdBeachAccess, MdChecklist, MdClose, MdDescription, MdFactCheck, MdNotifications, MdPeopleAlt, MdPersonAdd, MdRefresh } from 'react-icons/md';
 import type { Aviso, Avisos } from '../api';
 import { dia, fechaYHora } from '../fechas';
 
 const CADA = 120000;
 const MAXIMO_LEIDOS = 600;
-const FILTROS = [['', 'Todos'], ['repetida', 'Repetidas'], ['nueva', 'Registros'], ['contrato', 'Contratos'], ['soporte', 'Soportes'], ['requisito', 'Requisitos']] as const;
-const ICONOS = { repetida: <MdPeopleAlt />, nueva: <MdPersonAdd />, contrato: <MdDescription />, soporte: <MdAssignmentLate />, requisito: <MdFactCheck /> };
+const FILTROS = [['', 'Todos'], ['repetida', 'Repetidas'], ['nueva', 'Registros'], ['contrato', 'Contratos'], ['soporte', 'Soportes'], ['requisito', 'Requisitos'], ['chequeo', 'Chequeos'], ['vacaciones', 'Vacaciones']] as const;
+const ICONOS = { repetida: <MdPeopleAlt />, nueva: <MdPersonAdd />, contrato: <MdDescription />, soporte: <MdAssignmentLate />, requisito: <MdFactCheck />, chequeo: <MdChecklist />, vacaciones: <MdBeachAccess /> };
 const esUrgente = ({ tipo, urgente }: Aviso) => tipo === 'repetida' || Boolean(urgente);
 
 interface Props {

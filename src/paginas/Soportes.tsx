@@ -19,15 +19,15 @@ export const ESTADOS = {
 
 export const EstadoDe = ({ estado }: { estado: keyof typeof ESTADOS }) => <span className={`estado ${ESTADOS[estado][1]}`}>{ESTADOS[estado][0]}</span>;
 
-interface Props {
+export interface PropsDeSeccion {
   persona: Trabajador;
   datos: Personal;
   acceso: Acceso;
   alCambiar: (persona: Trabajador) => void;
 }
 
-/** Ver, eliminar y verificar, que son iguales en contratos y soportes. */
-function useAnexos(tipo: Anexo, { persona, acceso, alCambiar }: Props) {
+/** Ver, eliminar y confirmar, que son iguales en todas las secciones de la hoja de vida. */
+export function useAnexos(tipo: Anexo | 'chequeos' | 'vacaciones', { persona, acceso, alCambiar }: PropsDeSeccion) {
   const [porEliminar, setPorEliminar] = useState<{ id: string; nombre: string }>();
   const [ocupado, setOcupado] = useState(false);
   const intentar = async (tarea: () => Promise<void>) => {
@@ -41,7 +41,7 @@ function useAnexos(tipo: Anexo, { persona, acceso, alCambiar }: Props) {
     }
   };
   const ver = (id: string, nombre: string) => (
-    <button className="boton-icono" title="Ver archivo" aria-label={`Ver el archivo de ${nombre}`} disabled={ocupado} onClick={() => intentar(() => abrirArchivo(() => api.verArchivo(tipo, persona.id, id, acceso.token), nombre))}><MdVisibility /></button>
+    <button className="boton-icono" title="Ver archivo" aria-label={`Ver el archivo de ${nombre}`} disabled={ocupado} onClick={() => intentar(() => abrirArchivo(() => api.verArchivo(tipo as Anexo, persona.id, id, acceso.token), nombre))}><MdVisibility /></button>
   );
   const eliminar = (id: string, nombre: string) => (
     <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar ${nombre}`} disabled={ocupado} onClick={() => setPorEliminar({ id, nombre })}><MdDelete /></button>
@@ -49,7 +49,7 @@ function useAnexos(tipo: Anexo, { persona, acceso, alCambiar }: Props) {
   const confirmacion = porEliminar && (
     <Confirmar
       titulo="Confirmar eliminación"
-      texto={`Se borrará «${porEliminar.nombre}». El archivo queda 30 días en la papelera del Drive de la cuenta dueña.`}
+      texto={`Se borrará «${porEliminar.nombre}». ${tipo === 'contratos' || tipo === 'soportes' ? 'El archivo queda 30 días en la papelera del Drive de la cuenta dueña.' : 'No se puede deshacer.'}`}
       accion="Eliminar"
       ocupado={ocupado}
       alAceptar={() => intentar(async () => {
@@ -62,7 +62,7 @@ function useAnexos(tipo: Anexo, { persona, acceso, alCambiar }: Props) {
   return { ver, eliminar, confirmacion, intentar, ocupado };
 }
 
-export function Contratos(props: Props) {
+export function Contratos(props: PropsDeSeccion) {
   const { persona, datos, acceso, alCambiar } = props;
   const [editando, setEditando] = useState<Contrato | 'nuevo'>();
   const { ver, eliminar, confirmacion } = useAnexos('contratos', props);
@@ -106,7 +106,7 @@ export function Contratos(props: Props) {
   );
 }
 
-export function Soportes(props: Props) {
+export function Soportes(props: PropsDeSeccion) {
   const { persona, datos, acceso, alCambiar } = props;
   const { cumplimiento, soportes } = persona;
   const [editando, setEditando] = useState<{ soporte?: Soporte; requisitoId: string }>();
@@ -203,7 +203,7 @@ function CampoArchivo({ texto, obligatorio, megas, cambiar }: { texto: string; o
   );
 }
 
-function FormularioContrato({ contrato, persona, datos: { tiposContrato, megasMaximas }, acceso, alCambiar, alCerrar }: Props & { contrato?: Contrato; alCerrar: () => void }) {
+function FormularioContrato({ contrato, persona, datos: { tiposContrato, megasMaximas }, acceso, alCambiar, alCerrar }: PropsDeSeccion & { contrato?: Contrato; alCerrar: () => void }) {
   const [datos, setDatos] = useState<DatosContrato>(contrato ?? { tipo: '', numero: '', inicia: '', termina: '', horas: 0, notas: '' });
   const [archivo, setArchivo] = useState<File>();
   const cambiar = (cambio: Partial<DatosContrato>) => setDatos((actual) => ({ ...actual, ...cambio }));
@@ -235,7 +235,7 @@ function FormularioContrato({ contrato, persona, datos: { tiposContrato, megasMa
   );
 }
 
-function FormularioSoporte({ soporte, requisitoId, persona, datos: { requisitos, secciones, megasMaximas }, acceso, alCambiar, alCerrar }: Props & { soporte?: Soporte; requisitoId: string; alCerrar: () => void }) {
+function FormularioSoporte({ soporte, requisitoId, persona, datos: { requisitos, secciones, megasMaximas }, acceso, alCambiar, alCerrar }: PropsDeSeccion & { soporte?: Soporte; requisitoId: string; alCerrar: () => void }) {
   const [datos, setDatos] = useState<DatosSoporte>(soporte ?? { requisitoId, nombre: '', seccion: '', entidad: '', expedido: '', vence: '', horas: 0, notas: '' });
   const [archivo, setArchivo] = useState<File>();
   const cambiar = (cambio: Partial<DatosSoporte>) => setDatos((actual) => ({ ...actual, ...cambio }));

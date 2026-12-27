@@ -46,6 +46,8 @@ const HOJAS = {
     'archivo_id', 'archivo_tipo', 'verificado_por', 'verificado_en',
     'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en',
   ],
+  Chequeos: ['id', 'persona_id', 'fecha', 'cargo', 'resultado', 'puntos', 'observaciones', 'creado_por', 'creado_en'],
+  Vacaciones: ['id', 'persona_id', 'tipo', 'inicia', 'termina', 'regresa', 'dias', 'notas', 'creado_por', 'creado_en'],
 };
 
 function propiedad(nombre) {

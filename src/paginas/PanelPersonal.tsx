@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { MdAssignmentLate, MdDescription, MdFactCheck, MdGroups, MdTaskAlt, MdWork } from 'react-icons/md';
+import { MdAssignmentLate, MdBeachAccess, MdChecklist, MdDescription, MdFactCheck, MdGroups, MdTaskAlt, MdWork } from 'react-icons/md';
 import { api, type Pendiente, type ResumenPersonal } from '../api';
+import { dia } from '../fechas';
 import { Barras, Cifra, Dona, numero, Tarjeta } from './Graficas';
 import type { Acceso } from './Marco';
 import { ESTADOS } from './Soportes';
 
-const TIPOS = { contrato: 'Contratos', soporte: 'Soportes', requisito: 'Requisitos' };
+const TIPOS = { contrato: 'Contratos', soporte: 'Soportes', requisito: 'Requisitos', chequeo: 'Chequeos', vacaciones: 'Vacaciones' };
 const POR_PAGINA = 15;
 
 interface Props {
@@ -46,6 +47,8 @@ function Contenido({ resumen, abrirFichas }: { resumen: ResumenPersonal; abrirFi
         <Cifra icono={<MdDescription />} nombre="Sin contrato en curso" valor={con('vencido') + con('sin_contrato')} pie={`${numero(con('vencido'))} con contrato vencido`} />
         <Cifra icono={<MdAssignmentLate />} nombre="Soportes por renovar" valor={resumen.soportesPorVencer + resumen.soportesVencidos} pie={`${numero(resumen.soportesVencidos)} ${resumen.soportesVencidos === 1 ? 'ya venció' : 'ya vencieron'}`} />
         <Cifra icono={<MdFactCheck />} nombre="Requisitos sin soporte" valor={resumen.requisitosFaltantes} pie="Solo los obligatorios" />
+        <Cifra icono={<MdChecklist />} nombre="Sin lista de chequeo" valor={resumen.sinChequeo} pie="Sin revisión en el último año" />
+        <Cifra icono={<MdBeachAccess />} nombre="Con vacaciones acumuladas" valor={resumen.vacaciones.filter(({ saldo }) => saldo >= 15).length} pie="Un año o más sin tomar" />
       </dl>
       <div className="tablero">
         <Tarjeta titulo="Cumplimiento" detalle="Personas con todos los requisitos obligatorios al día">
@@ -58,7 +61,12 @@ function Contenido({ resumen, abrirFichas }: { resumen: ResumenPersonal; abrirFi
         <Tarjeta titulo="Personas por jefe" detalle={resumen.jefes.length > 5 ? 'Los 5 con más personas' : undefined}>
           <Barras avatar filas={resumen.jefes.map((j) => ({ clave: j.id, nombre: j.nombre, detalle: `Cumplimiento promedio: ${j.cumplimiento} %`, valor: j.personas }))} />
         </Tarjeta>
-        <Tarjeta doble titulo="Personas por cargo" detalle={resumen.cargos.length > 5 ? 'Los 5 con más personas' : undefined}>
+        {resumen.vacaciones.length > 0 && (
+          <Tarjeta titulo="Saldo de vacaciones" detalle={resumen.vacaciones.length > 5 ? 'Los 5 con más días hábiles' : 'Días hábiles por tomar'}>
+            <Barras avatar filas={resumen.vacaciones.map((v) => ({ clave: v.id, nombre: v.nombre, detalle: v.proximas ? `Sale el ${dia(v.proximas)}` : 'Sin fecha programada', valor: Math.max(0, v.saldo) }))} />
+          </Tarjeta>
+        )}
+        <Tarjeta doble={!resumen.vacaciones.length} titulo="Personas por cargo" detalle={resumen.cargos.length > 5 ? 'Los 5 con más personas' : undefined}>
           <Barras filas={resumen.cargos.map((c) => ({ clave: c.id, nombre: c.nombre, detalle: `Cumplimiento promedio: ${c.cumplimiento} %`, valor: c.personas }))} />
         </Tarjeta>
       </div>
@@ -76,7 +84,7 @@ function Pendientes({ pendientes, jefes, abrirFichas }: { pendientes: Pendiente[
       <div className="conteo seccion-titulo">
         <h2>Por resolver</h2>
         <div className="selector" role="group" aria-label="Qué pendientes ver">
-          {(['', 'contrato', 'soporte', 'requisito'] as const).map((otro) => (
+          {(['', ...Object.keys(TIPOS) as Pendiente['tipo'][]] as const).map((otro) => (
             <button key={otro} aria-pressed={otro === tipo} onClick={() => { setTipo(otro); setCuantos(POR_PAGINA); }}>{otro ? TIPOS[otro] : 'Todos'} ({pendientes.filter((p) => !otro || p.tipo === otro).length})</button>
           ))}
         </div>
