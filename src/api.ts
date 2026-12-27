@@ -33,6 +33,8 @@ export interface ConfiguracionCompleta extends Configuracion {
 export interface EventoPublico {
   codigo: string;
   nombre: string;
+  /** Ausente en las copias guardadas por una versión anterior. */
+  emoji?: string;
   lugar: string;
   direccion: string;
   inicia: string;
@@ -52,6 +54,8 @@ export type EstadoEvento = 'programado' | 'abierto' | 'cerrado';
 export interface DatosEvento {
   id?: string;
   nombre: string;
+  /** Vacío: se muestra un calendario. */
+  emoji: string;
   tipo: string;
   lugar: string;
   direccion: string;
@@ -100,6 +104,7 @@ export interface RespuestaMedio {
 export interface ConvocatoriaDeEvento {
   id: string;
   nombre: string;
+  emoji: string;
   inicia: string;
   asistentes: number;
   medios: Record<string, number>;
@@ -141,7 +146,7 @@ export interface Asistente extends RespuestaMedio {
 
 export interface Panel {
   eventos: EventoPanel[];
-  proximos: { id: string; nombre: string; lugar: string; inicia: string }[];
+  proximos: { id: string; nombre: string; emoji: string; lugar: string; inicia: string }[];
   asistencias: number;
   personas: number;
   recurrentes: number;
@@ -162,6 +167,7 @@ export interface Panel {
 export interface EventoPanel {
   id: string;
   nombre: string;
+  emoji: string;
   tipo: string;
   responsable: string;
   inicia: string;

@@ -3,6 +3,7 @@ import { MdCampaign, MdForum, MdHelpOutline, MdRecordVoiceOver } from 'react-ico
 import { api, type ConvocatoriaDeEvento } from '../api';
 import { fechaCorta } from '../fechas';
 import { normalizar } from '../texto';
+import { AvatarEvento } from './EmojiEvento';
 import { Barras, Cifra, numero, porcentaje, Tarjeta } from './Graficas';
 import type { Acceso } from './Marco';
 
@@ -116,7 +117,7 @@ function Contenido({ eventos }: { eventos: ConvocatoriaDeEvento[] }) {
               const mejor = principales(e.medios);
               return (
                 <tr key={e.id}>
-                  <th scope="row">{e.nombre}<small>{fechaCorta(e.inicia)}</small></th>
+                  <th scope="row"><div className="persona"><AvatarEvento emoji={e.emoji} /><span>{e.nombre}<small>{fechaCorta(e.inicia)}</small></span></div></th>
                   <td>{suyas ? <>{mejor.nombres.join(' y ')}<small>{porcentaje(mejor.maximo, suyas)} % de las respuestas</small></> : <small>Sin respuestas</small>}</td>
                   <td>{numero(suyas)} de {numero(e.asistentes)}</td>
                 </tr>

@@ -4,6 +4,7 @@ import { api, type EventoPanel, type Panel } from '../api';
 import { fechaCorta, fechaLarga } from '../fechas';
 import type { Acceso } from './Marco';
 import { Avatar } from './Avatar';
+import { AvatarEvento } from './EmojiEvento';
 import { ESTADOS } from './Eventos';
 import { Barras, Cifra, Columnas, Dona, Evolucion, numero, porcentaje, Tarjeta } from './Graficas';
 
@@ -62,6 +63,7 @@ function Contenido({ panel }: { panel: Panel }) {
       {abiertos.map((e) => (
         <a key={e.id} className="en-curso" href={`#/admin/asistentes/${e.id}`}>
           <span className="pulso" />
+          {e.emoji && <AvatarEvento emoji={e.emoji} />}
           <span><strong>{e.nombre}</strong><small>El registro está abierto. Responsable: {e.responsable}</small></span>
           <b>{numero(e.asistentes)}<small>{e.asistentes === 1 ? 'asistente' : 'asistentes'}</small></b>
         </a>
@@ -163,9 +165,12 @@ function PorEvento({ eventos }: { eventos: EventoPanel[] }) {
           const antiguos = e.asistentes - e.nuevos;
           return (
             <li key={e.id}>
-              <span>
-                <a href={`#/admin/asistentes/${e.id}`}>{e.nombre}</a>
-                <small>{fechaCorta(e.inicia)}, {e.responsable}</small>
+              <span className="persona">
+                <AvatarEvento emoji={e.emoji} />
+                <span>
+                  <a href={`#/admin/asistentes/${e.id}`}>{e.nombre}</a>
+                  <small>{fechaCorta(e.inicia)}, {e.responsable}</small>
+                </span>
               </span>
               <span className="apilada" title={`${antiguos} ya habían venido, ${e.nuevos} por primera vez`}>
                 {antiguos > 0 && <i className="serie-1" style={{ width: `${(antiguos / maximo) * 100}%` }} />}
@@ -187,7 +192,7 @@ function Proximos({ proximos }: { proximos: Panel['proximos'] }) {
       <header><h2>Próximos eventos</h2></header>
       <ul>
         {proximos.map((e) => (
-          <li key={e.id}><span className="cuadro"><MdEvent /></span><span><strong>{e.nombre}</strong><small>{fechaLarga(e.inicia)}, {e.lugar}</small></span></li>
+          <li key={e.id}><AvatarEvento emoji={e.emoji} /><span><strong>{e.nombre}</strong><small>{fechaLarga(e.inicia)}, {e.lugar}</small></span></li>
         ))}
       </ul>
     </section>
