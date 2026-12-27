@@ -308,6 +308,93 @@ export interface ResumenLideres {
   sinContacto: number;
 }
 
+/** Qué personal de Talento Humano alcanza un usuario: todo, o el de los jefes con esos id. */
+export type Equipos = 'todos' | string[];
+
+export interface Requisito {
+  id: string;
+  nombre: string;
+  seccion: string;
+  detalle: string;
+  /** Se exige a todo el personal, sin importar el cargo. */
+  todos: boolean;
+  /** Vigencia del soporte. 0: no vence. */
+  meses: number;
+  activo: boolean;
+}
+
+export type Exigencia = 'obligatorio' | 'opcional';
+
+export interface Cargo {
+  id: string;
+  nombre: string;
+  detalle: string;
+  /** Por id de requisito, además de los que se exigen a todos. */
+  requisitos: Record<string, Exigencia>;
+  activo: boolean;
+  personas: number;
+}
+
+export interface Jefe {
+  id: string;
+  nombre: string;
+  dependencia: string;
+  activo: boolean;
+  personas: number;
+}
+
+export interface CatalogoCargos {
+  secciones: string[];
+  requisitos: Requisito[];
+  cargos: Cargo[];
+  jefes: Jefe[];
+}
+
+/** Sin `id`, crea uno nuevo. */
+export type Editable<T> = Omit<T, 'id' | 'personas'> & { id?: string };
+
+/** Datos de la hoja de vida de una persona vinculada. Las fechas son AAAA-MM-DD o vacías. */
+export interface DatosTrabajador extends Territorio {
+  tipoDocumento: string;
+  documento: string;
+  nombres: string;
+  apellidos: string;
+  nacimiento: string;
+  sexo: string;
+  celular: string;
+  correo: string;
+  direccion: string;
+  cargoId: string;
+  jefeId: string;
+  ingreso: string;
+  estado: string;
+  nivelEducativo: string;
+  profesion: string;
+  institucion: string;
+  eps: string;
+  arl: string;
+  pension: string;
+  cesantias: string;
+  emergenciaNombre: string;
+  emergenciaCelular: string;
+  notas: string;
+}
+
+export interface Trabajador extends DatosTrabajador {
+  id: string;
+  actualizadoPor: string;
+  actualizadoEn: string;
+}
+
+export interface Personal {
+  niveles: string[];
+  requisitos: Requisito[];
+  cargos: Cargo[];
+  /** Solo los que alcanza quien consulta. */
+  jefes: Jefe[];
+  personas: Trabajador[];
+}
+
 export type Nivel = 'ver' | 'editar';
 
 /** Nivel por módulo; los que no aparecen son sin acceso. */
@@ -330,6 +417,7 @@ export interface CuentaUsuario {
   /** Administrador: entra a todos los módulos, también a los nuevos. */
   total: boolean;
   permisos: Permisos;
+  equipos: Equipos;
   /** La misma cuenta también es líder. */
   lider: boolean;
 }
@@ -418,6 +506,17 @@ export const api = {
     pedir<Integrante>(propio ? 'lider.guardarPersona' : 'personas.guardar', datos, token),
   eliminarPersona: (propio: boolean, id: string, token: string) =>
     pedir<{ id: string }>(propio ? 'lider.eliminarPersona' : 'personas.eliminar', { id }, token),
+  verPersonal: (token: string) => pedir<Personal>('personal.ver', {}, token),
+  /** `autoriza` solo hace falta al crear. */
+  guardarTrabajador: (datos: DatosTrabajador & { id?: string; autoriza?: boolean }, token: string) => pedir<Trabajador>('personal.guardar', datos, token),
+  eliminarTrabajador: (id: string, token: string) => pedir<{ id: string }>('personal.eliminar', { id }, token),
+  verCargos: (token: string) => pedir<CatalogoCargos>('cargos.ver', {}, token),
+  guardarCargo: (datos: Editable<Cargo>, token: string) => pedir<Cargo>('cargos.guardar', datos, token),
+  eliminarCargo: (id: string, token: string) => pedir<{ id: string }>('cargos.eliminar', { id }, token),
+  guardarRequisito: (datos: Editable<Requisito>, token: string) => pedir<Requisito>('requisitos.guardar', datos, token),
+  eliminarRequisito: (id: string, token: string) => pedir<{ id: string }>('requisitos.eliminar', { id }, token),
+  guardarJefe: (datos: Editable<Jefe>, token: string) => pedir<Jefe>('jefes.guardar', datos, token),
+  eliminarJefe: (id: string, token: string) => pedir<{ id: string }>('jefes.eliminar', { id }, token),
   verConfiguracionCompleta: (token: string) => pedir<ConfiguracionCompleta>('configuracion.completa', {}, token),
   guardarConfiguracion: (datos: ConfiguracionCompleta, token: string) =>
     pedir<ConfiguracionCompleta>('configuracion.guardar', datos, token),

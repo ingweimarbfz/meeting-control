@@ -43,6 +43,18 @@ const ACCIONES = {
   'listas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarLista(datos.id) },
   'personas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos, admin) => guardarPersona(datos, null, admin) },
   'personas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarPersona(datos.id) },
+  // `equipos` del usuario limita qué personas alcanza; lo comprueba Personal.js.
+  'personal.ver': { modulo: 'personal', nivel: 'ver', ejecutar: (_datos, usuario) => verPersonal(usuario) },
+  'personal.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarTrabajador(datos, usuario) },
+  // Sin módulo: borrar una hoja de vida es solo para quien tiene acceso total.
+  'personal.eliminar': { ejecutar: (datos) => eliminarTrabajador(datos.id) },
+  'cargos.ver': { modulo: 'cargos', nivel: 'ver', ejecutar: () => verCargos() },
+  'cargos.guardar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos, usuario) => guardarCargo(datos, usuario) },
+  'cargos.eliminar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos) => eliminarCargo(datos.id) },
+  'requisitos.guardar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos, usuario) => guardarRequisito(datos, usuario) },
+  'requisitos.eliminar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos) => eliminarRequisito(datos.id) },
+  'jefes.guardar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos, usuario) => guardarJefe(datos, usuario) },
+  'jefes.eliminar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos) => eliminarJefe(datos.id) },
   // Un líder solo alcanza sus propias listas: siempre se filtra por la fila de quien entró.
   'lider.ver': { deLider: true, ejecutar: (_datos, lider) => verLider(lider) },
   'lider.perfil': { deLider: true, ejecutar: (datos, lider) => guardarPerfil(datos, lider) },

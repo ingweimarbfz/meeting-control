@@ -1,6 +1,7 @@
-import { MdAdminPanelSettings, MdBadge, MdCampaign, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings } from 'react-icons/md';
+import { MdAdminPanelSettings, MdBadge, MdCampaign, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings, MdWork, MdWorkspaces } from 'react-icons/md';
 import { api, type Administrador, type Configuracion as DatosMarca } from '../api';
 import { Asistentes } from './Asistentes';
+import { Cargos } from './Cargos';
 import { Configuracion } from './Configuracion';
 import { Convocatoria } from './Convocatoria';
 import { Dashboard } from './Dashboard';
@@ -10,6 +11,7 @@ import { Marco, type Menu } from './Marco';
 import { PanelLideres } from './PanelLideres';
 import { PerfilDeLider } from './PerfilDeLider';
 import { Personas } from './Personas';
+import { TalentoHumano } from './TalentoHumano';
 import { Usuarios } from './Usuarios';
 
 // La clave de cada módulo es la misma de MODULOS, en apps-script/Permisos.js.
@@ -17,6 +19,7 @@ export const MODULOS = [
   ['General', [['dashboard', 'Dashboard', MdDashboard]]],
   ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups], ['convocatoria', 'Medios de convocatoria', MdCampaign]]],
   ['Líderes', [['resumen-lideres', 'Dashboard de líderes', MdInsights], ['lideres', 'Líderes', MdBadge], ['listados', 'Listados', MdContacts]]],
+  ['Talento Humano', [['personal', 'Hojas de vida', MdWork], ['cargos', 'Cargos y requisitos', MdWorkspaces]]],
   ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
 ] as const satisfies Menu;
 const DE_LIDER = ['Mi equipo', [['mis-listas', 'Mis listas', MdPlaylistAdd], ['mi-resumen', 'Mi dashboard', MdInsights], ['mis-datos', 'Mis datos', MdPerson]]] as const;
@@ -79,6 +82,8 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
             {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
             {actual === 'lideres' && <Lideres acceso={acceso} verListados={Boolean(permisos.listados)} />}
             {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
+            {actual === 'personal' && <TalentoHumano acceso={acceso} eliminar={usuario.total} />}
+            {actual === 'cargos' && <Cargos acceso={acceso} />}
             {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
           </>
         );

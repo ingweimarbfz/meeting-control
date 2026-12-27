@@ -13,6 +13,8 @@ const MODULOS = {
   'resumen-lideres': { nombre: 'Dashboard de líderes', detalle: 'Resumen de las listas y personas repetidas', soloVer: true },
   lideres: { nombre: 'Líderes', detalle: 'Crear líderes y darles acceso' },
   listados: { nombre: 'Listados', detalle: 'Listas y datos personales de todos los líderes' },
+  personal: { nombre: 'Hojas de vida', detalle: 'Talento Humano: datos personales y laborales del personal vinculado' },
+  cargos: { nombre: 'Cargos y requisitos', detalle: 'Talento Humano: cargos, lo que exige cada uno y jefes' },
   configuracion: { nombre: 'Configuración', detalle: 'Nombre, colores, textos y reglas de registro' },
 };
 // Vacío es acceso total: así siguen los administradores creados antes de los permisos.

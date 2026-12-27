@@ -17,6 +17,7 @@ function administradorParaPanel(fila, lideres) {
     propietario: esPropietario(fila),
     total: tieneAccesoTotal(fila),
     permisos: permisosDe(fila),
+    equipos: equiposDe(fila),
     lider: lideres.includes(correoDeFila(fila)),
   };
 }
@@ -41,6 +42,10 @@ function guardarAdministrador(datos, admin) {
   // Una web anterior no envía los permisos: se conservan los que hay.
   if (datos.total === true) campos.permisos = ACCESO_TOTAL;
   else if (datos.total === false) campos.permisos = JSON.stringify(limpiarPermisos(datos.permisos));
+  // Qué personal de Talento Humano alcanza. Sin elegirlo no ve a nadie.
+  if (datos.equipos !== undefined) {
+    campos.equipos = datos.equipos === TODOS_LOS_EQUIPOS ? TODOS_LOS_EQUIPOS : JSON.stringify([].concat(datos.equipos || []).map(String));
+  }
   if (campos.nombre.length < 3) throw errorApi('datos_invalidos', 'Escribe el nombre y los apellidos.');
   return conBloqueo(() => {
     const filas = leerConVacias('Administradores');
@@ -50,7 +55,8 @@ function guardarAdministrador(datos, admin) {
       throw errorApi('ya_registrado', 'Ya hay un usuario con ese correo.');
     }
     const cambiaAcceso = antes && (campos.activo !== String(antes.activo).toLowerCase() || campos.correo !== datos.anterior
-      || (campos.permisos !== undefined && campos.permisos !== String(antes.permisos || '')));
+      || (campos.permisos !== undefined && campos.permisos !== String(antes.permisos || ''))
+      || (campos.equipos !== undefined && JSON.stringify(equiposDe(Object.assign({}, antes, campos))) !== JSON.stringify(equiposDe(antes))));
     if (cambiaAcceso) exigirQueNoSea(antes, admin);
     sincronizarLider({ correo: campos.correo, anterior: datos.anterior, nombre: campos.nombre, esLider: datos.lider }, admin);
     const fila = Object.assign({}, antes || { creado_por: admin.correo, creado_en: new Date().toISOString() }, campos);

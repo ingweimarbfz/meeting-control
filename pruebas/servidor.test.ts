@@ -27,8 +27,8 @@ const valida = {
 
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
-    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores']);
-    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '']);
+    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores', 'Requisitos', 'Cargos', 'Jefes', 'Personal']);
+    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
     const evento = crearEvento();
@@ -142,7 +142,8 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 
 describe('permisos', () => {
   it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.editar', 'asistentes.eliminar', 'asistentes.foto',
-    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
+    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar',
+    'personal.ver', 'personal.guardar', 'personal.eliminar', 'cargos.ver', 'cargos.guardar', 'cargos.eliminar', 'requisitos.guardar', 'requisitos.eliminar', 'jefes.guardar', 'jefes.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -1015,5 +1016,110 @@ describe('emoji del evento', () => {
     const { emoji, ...anterior } = crearEvento({ emoji: '🎄' });
     expect(emoji).toBe('🎄');
     expect(servidor.pedir('eventos.guardar', anterior, crearToken()).datos.emoji).toBe('🎄');
+  });
+});
+
+describe('talento humano', () => {
+  const admin = () => crearToken();
+  const ana = () => crearToken({ email: 'ana@gmail.com' });
+  const autorizar = (nivel: string, equipos?: unknown, cambios = {}) =>
+    servidor.pedir('administradores.guardar', { nombre: 'Ana Gil', correo: 'ana@gmail.com', total: false, permisos: { personal: nivel }, equipos, ...cambios }, admin());
+  const crear = (accion: string, datos: object) => servidor.pedir(accion, datos, admin()).datos;
+  const preparar = () => ({
+    cargo: crear('cargos.guardar', { nombre: 'Asistente administrativo' }),
+    norte: crear('jefes.guardar', { nombre: 'Luis Vega', dependencia: 'Oficina norte' }),
+    sur: crear('jefes.guardar', { nombre: 'Marta Ruiz' }),
+  });
+  let documento = 7000;
+  const ficha = (cargoId: string, jefeId: string, cambios = {}) => ({
+    tipoDocumento: 'CC', documento: String(documento++), nombres: 'Carla', apellidos: 'Mejía', sexo: 'Mujer', estado: 'Activo',
+    cargoId, jefeId, autoriza: true, ...cambios,
+  });
+  const guardar = (datos: object, token = admin()) => servidor.pedir('personal.guardar', datos, token);
+  const nombres = (token: string) => servidor.pedir('personal.ver', {}, token).datos.personas.map((p: { documento: string }) => p.documento);
+
+  it('trae requisitos iniciales, que no vuelven si se borran', () => {
+    const { requisitos } = servidor.pedir('cargos.ver', {}, admin()).datos;
+    expect(requisitos.length).toBeGreaterThan(5);
+    requisitos.forEach(({ id }: { id: string }) => servidor.pedir('requisitos.eliminar', { id }, admin()));
+    servidor.instalar();
+    expect(servidor.pedir('cargos.ver', {}, admin()).datos.requisitos).toEqual([]);
+  });
+  it('un cargo guarda sus requisitos y descarta los que no existen', () => {
+    const requisito = crear('requisitos.guardar', { nombre: 'Licencia de conducción', seccion: 'Documentos', meses: 36 });
+    expect(requisito).toMatchObject({ meses: 36, todos: false, activo: true });
+    const cargo = crear('cargos.guardar', { nombre: 'Conductor', requisitos: { [requisito.id]: 'obligatorio', inventado: 'obligatorio' } });
+    expect(cargo.requisitos).toEqual({ [requisito.id]: 'obligatorio' });
+    expect(codigoDe(servidor.pedir('cargos.guardar', { nombre: 'conductor' }, admin()))).toBe('ya_registrado');
+    expect(codigoDe(servidor.pedir('requisitos.eliminar', { id: requisito.id }, admin()))).toBe('en_uso');
+  });
+  it('crea y corrige una hoja de vida sin repetir documento', () => {
+    const { cargo, norte } = preparar();
+    const datos = ficha(cargo.id, norte.id);
+    const creada = guardar(datos).datos;
+    expect(creada).toMatchObject({ nombres: 'Carla', cargoId: cargo.id, jefeId: norte.id, actualizadoPor: DUENO });
+    expect(guardar({ ...creada, eps: 'Nueva EPS' }).datos).toMatchObject({ id: creada.id, eps: 'Nueva EPS' });
+    expect(codigoDe(guardar(datos))).toBe('ya_registrado');
+    expect(codigoDe(servidor.pedir('cargos.eliminar', { id: cargo.id }, admin()))).toBe('en_uso');
+    expect(codigoDe(servidor.pedir('jefes.eliminar', { id: norte.id }, admin()))).toBe('en_uso');
+    expect(servidor.pedir('personal.eliminar', { id: creada.id }, admin()).ok).toBe(true);
+    expect(servidor.pedir('cargos.eliminar', { id: cargo.id }, admin()).ok).toBe(true);
+  });
+  it.each([
+    ['sin autorización de datos', { autoriza: false }], ['menor de edad', { nacimiento: `${new Date().getFullYear() - 17}-01-01` }],
+    ['fecha que no existe', { ingreso: '2026-02-30' }], ['sin cargo', { cargoId: '' }], ['jefe inventado', { jefeId: 'x' }],
+    ['estado inventado', { estado: 'Otro' }], ['tipo de documento inventado', { tipoDocumento: 'TI' }],
+  ])('rechaza una hoja de vida: %s', (_caso, cambios) => {
+    const { cargo, norte } = preparar();
+    expect(codigoDe(guardar(ficha(cargo.id, norte.id, cambios)))).toBe('datos_invalidos');
+  });
+  it('un cargo inactivo no se asigna a nadie nuevo, pero lo conserva quien lo tiene', () => {
+    const { cargo, norte } = preparar();
+    const creada = guardar(ficha(cargo.id, norte.id)).datos;
+    servidor.pedir('cargos.guardar', { ...cargo, activo: false }, admin());
+    expect(guardar({ ...creada, profesion: 'Abogada' }).ok).toBe(true);
+    expect(codigoDe(guardar(ficha(cargo.id, norte.id)))).toBe('datos_invalidos');
+  });
+  it('quien no tiene equipos asignados no ve a nadie, aunque tenga el módulo', () => {
+    const { cargo, norte } = preparar();
+    guardar(ficha(cargo.id, norte.id));
+    expect(autorizar('ver').datos.equipos).toEqual([]);
+    expect(nombres(ana())).toEqual([]);
+    autorizar('ver', 'todos', { anterior: 'ana@gmail.com' });
+    expect(nombres(ana())).toHaveLength(1);
+    servidor.hojas.get('Administradores')!.filas.at(-1)![6] = '{dañada';
+    expect(nombres(ana())).toEqual([]);
+  });
+  it('cada autorizado solo alcanza a sus equipos, con su nivel', () => {
+    const { cargo, norte, sur } = preparar();
+    const suya = guardar(ficha(cargo.id, norte.id)).datos;
+    const ajena = guardar(ficha(cargo.id, sur.id)).datos;
+    autorizar('ver', [norte.id]);
+    expect(nombres(ana())).toEqual([suya.documento]);
+    expect(servidor.pedir('personal.ver', {}, ana()).datos.jefes.map((j: { id: string }) => j.id)).toEqual([norte.id]);
+    expect(codigoDe(guardar({ ...suya, eps: 'Sura' }, ana()))).toBe('sin_permiso');
+    autorizar('editar', [norte.id], { anterior: 'ana@gmail.com' });
+    expect(guardar({ ...suya, eps: 'Sura' }, ana()).datos).toMatchObject({ eps: 'Sura', actualizadoPor: 'ana@gmail.com' });
+    expect(guardar(ficha(cargo.id, norte.id), ana()).ok).toBe(true);
+    expect(codigoDe(guardar(ficha(cargo.id, sur.id), ana()))).toBe('datos_invalidos');
+    expect(codigoDe(guardar({ ...suya, jefeId: sur.id }, ana()))).toBe('datos_invalidos');
+    expect(codigoDe(guardar({ ...ajena, jefeId: norte.id }, ana()))).toBe('no_existe');
+    const repetida = guardar(ficha(cargo.id, norte.id, { documento: ajena.documento }), ana());
+    expect(codigoDe(repetida)).toBe('ya_registrado');
+    expect(repetida.error.mensaje).not.toContain(ajena.apellidos);
+    expect(codigoDe(servidor.pedir('personal.eliminar', { id: suya.id }, ana()))).toBe('sin_permiso');
+    expect(codigoDe(servidor.pedir('cargos.ver', {}, ana()))).toBe('sin_permiso');
+  });
+  it('una web anterior no cambia los equipos al editar al usuario', () => {
+    const { norte } = preparar();
+    autorizar('ver', [norte.id]);
+    expect(autorizar('ver', undefined, { anterior: 'ana@gmail.com', nombre: 'Ana María Gil' }).datos).toMatchObject({ nombre: 'Ana María Gil', equipos: [norte.id] });
+  });
+  it('un segundo administrador tiene las mismas facultades', () => {
+    const { cargo, sur } = preparar();
+    autorizar('ver', [], { total: true });
+    expect(guardar(ficha(cargo.id, sur.id), ana()).ok).toBe(true);
+    expect(nombres(ana())).toHaveLength(1);
+    expect(servidor.pedir('administradores.guardar', { nombre: 'Leo Paz', correo: 'leo@gmail.com', total: false, permisos: { personal: 'ver' }, equipos: 'todos' }, ana()).datos.equipos).toBe('todos');
   });
 });
