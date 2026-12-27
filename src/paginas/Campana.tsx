@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MdClose, MdNotifications, MdPeopleAlt, MdPersonAdd, MdRefresh } from 'react-icons/md';
+import { MdAssignmentLate, MdClose, MdDescription, MdFactCheck, MdNotifications, MdPeopleAlt, MdPersonAdd, MdRefresh } from 'react-icons/md';
 import type { Aviso, Avisos } from '../api';
-import { fechaYHora } from '../fechas';
+import { dia, fechaYHora } from '../fechas';
 
 const CADA = 120000;
 const MAXIMO_LEIDOS = 600;
-const FILTROS = [['', 'Todos'], ['repetida', 'Repetidas'], ['nueva', 'Registros']] as const;
-const ICONOS = { repetida: <MdPeopleAlt />, nueva: <MdPersonAdd /> };
+const FILTROS = [['', 'Todos'], ['repetida', 'Repetidas'], ['nueva', 'Registros'], ['contrato', 'Contratos'], ['soporte', 'Soportes'], ['requisito', 'Requisitos']] as const;
+const ICONOS = { repetida: <MdPeopleAlt />, nueva: <MdPersonAdd />, contrato: <MdDescription />, soporte: <MdAssignmentLate />, requisito: <MdFactCheck /> };
+const esUrgente = ({ tipo, urgente }: Aviso) => tipo === 'repetida' || Boolean(urgente);
 
 interface Props {
   /** Los avisos leídos se recuerdan en este navegador, por cuenta. */
@@ -14,8 +15,8 @@ interface Props {
   consultar: () => Promise<Avisos>;
   /** Cambia después de cada acción para volver a consultar. */
   cambios: number;
-  /** Página donde se atiende cada aviso. */
-  destinos: Record<Aviso['tipo'], string>;
+  /** Página donde se atiende cada aviso. Solo están los tipos que recibe esta cuenta. */
+  destinos: Partial<Record<Aviso['tipo'], string>>;
 }
 
 function leerLeidos(clave: string): string[] {
@@ -33,7 +34,7 @@ export function Campana({ cuenta, consultar, cambios, destinos }: Props) {
   const [abierta, setAbierta] = useState(false);
   const [filtro, setFiltro] = useState('');
   const [cargando, setCargando] = useState(false);
-  const [emergentes, setEmergentes] = useState<{ id: string; tipo: Aviso['tipo']; titulo: string; mensaje: string }[]>([]);
+  const [emergentes, setEmergentes] = useState<Pick<Aviso, 'id' | 'tipo' | 'titulo' | 'mensaje' | 'personaId'>[]>([]);
   const mostrados = useRef(new Set(leidos));
   const caja = useRef<HTMLDivElement>(null);
   const consulta = useRef(consultar);
@@ -47,7 +48,7 @@ export function Campana({ cuenta, consultar, cambios, destinos }: Props) {
       const porMostrar = nuevos.avisos.filter(({ id }) => !mostrados.current.has(id));
       porMostrar.forEach(({ id }) => mostrados.current.add(id));
       if (porMostrar.length > 2) {
-        setEmergentes([{ id: 'resumen', tipo: porMostrar.some((a) => a.tipo === 'repetida') ? 'repetida' : 'nueva', titulo: `Tienes ${porMostrar.length} avisos nuevos`, mensaje: 'Revísalos en la campana.' }]);
+        setEmergentes([{ id: 'resumen', tipo: (porMostrar.find(esUrgente) ?? porMostrar[0]).tipo, titulo: `Tienes ${porMostrar.length} avisos nuevos`, mensaje: 'Revísalos en la campana.' }]);
       } else if (porMostrar.length) setEmergentes(porMostrar);
     } catch {
       // Sin conexión o con la sesión vencida: se intenta en la próxima consulta.
@@ -91,11 +92,11 @@ export function Campana({ cuenta, consultar, cambios, destinos }: Props) {
       // Modo privado: vuelven a salir como nuevos en la próxima visita.
     }
   };
-  const ir = (tipo: Aviso['tipo'], ids: string[]) => {
-    marcar(ids);
+  const ir = ({ id, tipo, personaId }: Pick<Aviso, 'id' | 'tipo' | 'personaId'>) => {
+    marcar([id]);
     setAbierta(false);
     setEmergentes([]);
-    window.location.hash = destinos[tipo];
+    window.location.hash = `${destinos[tipo] ?? ''}${personaId ? `/${personaId}` : ''}`;
     // Si la página ya estaba abierta, la dirección no cambia y hay que moverse hasta la tabla.
     if (tipo === 'repetida') document.getElementById('repetidas')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -107,7 +108,7 @@ export function Campana({ cuenta, consultar, cambios, destinos }: Props) {
     <div className="campana" ref={caja}>
       <button className="boton-icono" title="Notificaciones" aria-label={`Notificaciones, ${sinLeer.length} sin leer`} aria-expanded={abierta} onClick={() => { setAbierta(!abierta); setEmergentes([]); }}>
         <MdNotifications />
-        {sinLeer.length > 0 && <b className={sinLeer.some(({ tipo }) => tipo === 'repetida') ? 'urgente' : ''}>{sinLeer.length > 99 ? '99+' : sinLeer.length}</b>}
+        {sinLeer.length > 0 && <b className={sinLeer.some(esUrgente) ? 'urgente' : ''}>{sinLeer.length > 99 ? '99+' : sinLeer.length}</b>}
       </button>
       {abierta && (
         <section className="campana-panel" role="dialog" aria-label="Notificaciones">
@@ -117,32 +118,35 @@ export function Campana({ cuenta, consultar, cambios, destinos }: Props) {
             <button className="boton-icono" title="Actualizar" aria-label="Actualizar las notificaciones" disabled={cargando} onClick={cargar}><MdRefresh /></button>
           </header>
           <div className="campana-filtros">
-            {FILTROS.map(([tipo, nombre]) => (
+            {FILTROS.filter(([tipo]) => !tipo || destinos[tipo]).map(([tipo, nombre]) => (
               <button key={tipo} aria-pressed={filtro === tipo} onClick={() => setFiltro(tipo)}>{nombre} <b>{avisos.filter((a) => !tipo || a.tipo === tipo).length}</b></button>
             ))}
           </div>
           <ul>
-            {visibles.map(({ id, tipo, titulo, mensaje, fecha }) => (
-              <li key={id}>
-                <button className={leidos.has(id) ? '' : 'sin-leer'} onClick={() => ir(tipo, [id])}>
-                  <i className={tipo}>{ICONOS[tipo]}</i>
-                  <span><strong>{titulo}</strong><small>{mensaje}</small><small>{fechaYHora(fecha)}</small></span>
+            {visibles.map((aviso) => (
+              <li key={aviso.id}>
+                <button className={leidos.has(aviso.id) ? '' : 'sin-leer'} onClick={() => ir(aviso)}>
+                  <i className={`${aviso.tipo} ${aviso.urgente ? 'urgente' : ''}`}>{ICONOS[aviso.tipo]}</i>
+                  <span><strong>{aviso.titulo}</strong><small>{aviso.mensaje}</small><small>{aviso.fecha.length === 10 ? `Desde el ${dia(aviso.fecha)}` : fechaYHora(aviso.fecha)}</small></span>
                 </button>
               </li>
             ))}
           </ul>
           {!visibles.length && <p className="vacio">{datos ? 'No hay avisos.' : cargando ? 'Cargando avisos…' : 'No pudimos cargar los avisos. Actualiza para intentar de nuevo.'}</p>}
-          {datos && datos.total > avisos.length && <p className="nota">Ves los {avisos.length} más recientes de {datos.total}. En el dashboard están todas las personas repetidas.</p>}
+          {datos && datos.total > avisos.length && <p className="nota">Ves los {avisos.length} más recientes de {datos.total}. En los dashboards están todos.</p>}
         </section>
       )}
       <div className="emergentes" role="status">
-        {emergentes.map(({ id, tipo, titulo, mensaje }) => (
+        {emergentes.map((aviso) => {
+          const { id, tipo, titulo, mensaje } = aviso;
+          return (
           <div key={id} className={`emergente ${tipo}`}>
             <i>{ICONOS[tipo]}</i>
-            <button onClick={() => { if (id === 'resumen') { setAbierta(true); setEmergentes([]); } else ir(tipo, [id]); }}><strong>{titulo}</strong><span>{mensaje}</span></button>
+            <button onClick={() => { if (id === 'resumen') { setAbierta(true); setEmergentes([]); } else ir(aviso); }}><strong>{titulo}</strong><span>{mensaje}</span></button>
             <button aria-label="Cerrar aviso" onClick={() => setEmergentes((lista) => lista.filter((otro) => otro.id !== id))}><MdClose /></button>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

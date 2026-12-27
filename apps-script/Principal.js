@@ -45,6 +45,8 @@ const ACCIONES = {
   'personas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarPersona(datos.id) },
   // `equipos` del usuario limita qué personas alcanza; lo comprueba Personal.js.
   'personal.ver': { modulo: 'personal', nivel: 'ver', ejecutar: (_datos, usuario) => verPersonal(usuario) },
+  'personal.resumen': { modulo: 'resumen-personal', nivel: 'ver', ejecutar: (_datos, usuario) => verResumenPersonal(usuario) },
+  'personal.avisos': { modulo: ['personal', 'resumen-personal'], nivel: 'ver', ejecutar: (_datos, usuario) => verAvisosPersonal(usuario) },
   'personal.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarTrabajador(datos, usuario) },
   // Sin módulo: borrar una hoja de vida es solo para quien tiene acceso total.
   'personal.eliminar': { ejecutar: (datos) => eliminarTrabajador(datos.id) },

@@ -147,6 +147,7 @@ export function crearServidor() {
   }
   const servidor = contexto as unknown as {
     instalar(): void;
+    enviarResumenPersonal(): void;
     doPost(e: { postData: { contents: string } }): { texto: string };
   };
   servidor.instalar();
@@ -158,6 +159,7 @@ export function crearServidor() {
     librosDeFotos,
     drive,
     instalar: servidor.instalar,
+    enviarResumenPersonal: servidor.enviarResumenPersonal,
     cache,
     recibir,
     pedir: (accion: string, datos?: unknown, token?: string) =>

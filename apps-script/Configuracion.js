@@ -33,10 +33,12 @@ const CONFIGURACION_INICIAL = {
   editarPersonas: true,
   // Sectores que puede elegir un líder. Vacío: cada líder escribe el suyo.
   sectores: '',
+  // Resumen semanal de contratos y soportes por vencer, para quienes ven las hojas de vida.
+  correoPersonal: true,
 };
-const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
+const CLAVES_PRIVADAS = ['correosMesa', 'sectores', 'correoPersonal'];
 // Cambia el número al agregar claves: la versión publicada antes pudo dejar una copia sin ellas.
-const CACHE_CONFIGURACION = 'configuracion_5';
+const CACHE_CONFIGURACION = 'configuracion_6';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
@@ -109,6 +111,7 @@ function validarConfiguracion(datos) {
       ? CONFIGURACION_INICIAL.mediosConvocatoria
       : separados('mediosConvocatoria', 60).filter((medio) => ![MEDIO_LIDER, MEDIO_OTRO].includes(medio)).join(', '),
     sectores: separados('sectores', 80).join(', '),
+    correoPersonal: datos.correoPersonal !== false,
   };
   if (!configuracion.nombre) throw invalida('Escribe el nombre visible.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuracion.correoDatos)) {

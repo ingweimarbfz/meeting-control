@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MdContentCopy, MdDelete, MdEdit, MdMailOutline, MdPersonAdd } from 'react-icons/md';
-import { api, SITIO, type Administrador, type CuentaUsuario, type DatosUsuario, type Equipos, type Jefe, type Modulo, type Nivel } from '../api';
+import { api, SITIO, type Administrador, type CuentaUsuario, type DatosUsuario, type Equipos, type Jefe, type Modulo, type Permisos, type Nivel } from '../api';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
 import { CasillaInvitacion, enviarInvitacion } from './Invitacion';
@@ -12,6 +12,9 @@ interface Props {
   /** Al cambiar la propia cuenta, el menú debe mostrar o quitar las listas de líder. */
   alCambiarPropio: () => void;
 }
+
+/** Estos módulos se limitan a los equipos que se le asignen. */
+const vePersonal = (permisos: Permisos) => Boolean(permisos.personal || permisos['resumen-personal']);
 
 export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
   const [lista, setLista] = useState<CuentaUsuario[]>();
@@ -48,7 +51,7 @@ export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
     return suyos.map(({ clave, nombre, soloVer }) => (usuario.permisos[clave] === 'ver' && !soloVer ? `${nombre} (solo ver)` : nombre)).join(', ');
   };
   const alcance = ({ total, permisos, equipos }: CuentaUsuario) => {
-    if (total || !permisos.personal || equipos === 'todos') return '';
+    if (total || !vePersonal(permisos) || equipos === 'todos') return '';
     return `Personal a cargo de: ${jefes.filter(({ id }) => equipos.includes(id)).map(({ nombre }) => nombre).join(', ') || 'nadie todavía'}`;
   };
 
@@ -167,7 +170,7 @@ function Formulario({ usuario, propio, modulos, jefes, acceso, alCerrar, alGuard
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     if (!datos.total && !datos.lider && !Object.keys(datos.permisos).length) return setError('Elige al menos un módulo, o marca que es líder.');
-    if (!datos.total && datos.permisos.personal && !datos.equipos.length) return setError('Elige qué personal de Talento Humano podrá ver.');
+    if (!datos.total && vePersonal(datos.permisos) && !datos.equipos.length) return setError('Elige qué personal de Talento Humano podrá ver.');
     setGuardando(true);
     setError('');
     try {
@@ -220,7 +223,7 @@ function Formulario({ usuario, propio, modulos, jefes, acceso, alCerrar, alGuard
                   ))}
                 </ul>
               )}
-              {!datos.total && datos.permisos.personal && <CampoEquipos equipos={datos.equipos} jefes={jefes} cambiar={(equipos) => cambiar({ equipos })} />}
+              {!datos.total && vePersonal(datos.permisos) && <CampoEquipos equipos={datos.equipos} jefes={jefes} cambiar={(equipos) => cambiar({ equipos })} />}
               <label className="casilla">
                 <input type="checkbox" checked={datos.activo} onChange={(e) => cambiar({ activo: e.target.checked })} />
                 <span>Puede entrar al panel</span>

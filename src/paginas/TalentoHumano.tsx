@@ -22,11 +22,13 @@ const buscar = (lista: { id: string; nombre: string }[], id: string) => lista.fi
 
 interface Props {
   acceso: Acceso;
+  /** La que se abre al llegar desde un aviso o el dashboard. */
+  personaId?: string;
   /** Solo un administrador borra una hoja de vida. */
   eliminar: boolean;
 }
 
-export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
+export function TalentoHumano({ acceso, personaId, eliminar: puedeEliminar }: Props) {
   const [datos, setDatos] = useState<Personal>();
   const [busqueda, setBusqueda] = useState('');
   const [cargoId, setCargoId] = useState('');
@@ -38,6 +40,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => { if (personaId) setViendo(personaId); }, [personaId]);
   useEffect(() => { api.verPersonal(acceso.token).then(setDatos, (e) => setError(acceso.fallo(e))); }, []);
 
   const personas = datos?.personas ?? [];
@@ -46,6 +49,11 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
     && normalizar(`${nombreDe(p)} ${p.documento} ${p.celular} ${p.correo} ${p.profesion}`).includes(normalizar(busqueda.trim())));
   const falta = datos && [!datos.cargos.some((c) => c.activo) && 'un cargo', !datos.jefes.some((j) => j.activo) && 'un jefe'].filter(Boolean).join(' y ');
 
+  const cerrarFicha = () => {
+    setViendo(undefined);
+    // Así el mismo aviso la puede abrir otra vez.
+    if (personaId) window.location.hash = '#/admin/personal';
+  };
   const abierta = personas.find((p) => p.id === viendo);
   const actualizar = (persona: Trabajador) => setDatos((actual) => actual && {
     ...actual,
@@ -146,7 +154,7 @@ export function TalentoHumano({ acceso, eliminar: puedeEliminar }: Props) {
           </section>
         </>
       )}
-      {abierta && <Ficha persona={abierta} datos={datos!} acceso={acceso} alCambiar={actualizar} alCerrar={() => setViendo(undefined)} />}
+      {abierta && <Ficha persona={abierta} datos={datos!} acceso={acceso} alCambiar={actualizar} alCerrar={cerrarFicha} />}
       {editando && (
         <Formulario
           persona={editando === 'nueva' ? undefined : editando}

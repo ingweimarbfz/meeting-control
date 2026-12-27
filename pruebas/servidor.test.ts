@@ -143,7 +143,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 describe('permisos', () => {
   it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.editar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar',
-    'personal.ver', 'personal.guardar', 'personal.eliminar', 'cargos.ver', 'cargos.guardar', 'cargos.eliminar', 'requisitos.guardar', 'requisitos.eliminar', 'jefes.guardar', 'jefes.eliminar'])(
+    'personal.ver', 'personal.resumen', 'personal.avisos', 'contratos.guardar', 'contratos.eliminar', 'contratos.archivo', 'soportes.guardar', 'soportes.eliminar', 'soportes.verificar', 'soportes.archivo', 'personal.guardar', 'personal.eliminar', 'cargos.ver', 'cargos.guardar', 'cargos.eliminar', 'requisitos.guardar', 'requisitos.eliminar', 'jefes.guardar', 'jefes.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -1224,6 +1224,84 @@ describe('talento humano', () => {
       expect(codigoDe(pedir('soportes.eliminar', { personaId: persona.id, id: deOtro.id }))).toBe('no_existe');
       expect(codigoDe(pedir('soportes.verificar', { personaId: ajena.id, id: deOtro.id, verificado: true }))).toBe('no_existe');
       expect(guardados()).toHaveLength(3);
+    });
+    describe('pendientes', () => {
+      const avisos = (token = admin()) => servidor.pedir('personal.avisos', {}, token).datos.avisos;
+      const resumen = (token = admin()) => servidor.pedir('personal.resumen', {}, token).datos;
+      const alDia = (personaId: string) => {
+        contrato(personaId, { tipo: 'Término indefinido', termina: '' });
+        const { personas } = servidor.pedir('personal.ver', {}, admin()).datos;
+        const { requisitos } = personas.find((p: { id: string }) => p.id === personaId).cumplimiento;
+        requisitos.forEach((r: { id: string }) => soporte(personaId, { requisitoId: r.id, expedido: dia(0) }));
+      };
+
+      it('avisa de cada cosa por resolver, y de nada cuando todo está al día', () => {
+        const { persona } = conPersona();
+        expect(avisos().map((a: { tipo: string }) => a.tipo).sort()).toEqual(['contrato', 'requisito']);
+        alDia(persona.id);
+        expect(avisos()).toEqual([]);
+        expect(resumen()).toMatchObject({ activas: 1, completas: 1, cumplimiento: 100, contratos: { vigente: 1 }, pendientes: [] });
+      });
+      it('el aviso cambia de id al vencer, para volver a mostrarse', () => {
+        const { persona } = conPersona();
+        alDia(persona.id);
+        const { id } = soporte(persona.id, { vence: dia(10) }).datos.soportes.find((s: { nombre: string }) => s.nombre === 'Curso de archivo');
+        const [porVencer] = avisos();
+        expect(porVencer).toMatchObject({ tipo: 'soporte', urgente: false, fecha: dia(-20), personaId: persona.id });
+        soporte(persona.id, { id, archivo: undefined, vence: dia(-1) });
+        const [vencido] = avisos();
+        expect(vencido.id).not.toBe(porVencer.id);
+        expect(resumen()).toMatchObject({ soportesVencidos: 1, soportesPorVencer: 0 });
+      });
+      it('un requisito vencido que ya se renovó, o que su cargo ya no pide, no avisa', () => {
+        const { persona } = conPersona();
+        alDia(persona.id);
+        const fiscales = requisito('Antecedentes fiscales');
+        soporte(persona.id, { requisitoId: fiscales.id, expedido: dia(-200) });
+        expect(avisos()).toEqual([]);
+        servidor.pedir('requisitos.guardar', { ...fiscales, meses: 0, activo: false }, admin());
+        expect(avisos()).toEqual([]);
+      });
+      it('una persona inactiva no genera pendientes', () => {
+        const { persona } = conPersona();
+        guardar({ ...persona, estado: 'Inactivo' });
+        expect(avisos()).toEqual([]);
+        expect(resumen()).toMatchObject({ activas: 0, inactivas: 1, cumplimiento: 0 });
+      });
+      it('el dashboard y los avisos se limitan a los equipos de cada quien', () => {
+        const { persona, cargo, norte, sur } = conPersona();
+        guardar(ficha(cargo.id, sur.id));
+        autorizar('ver', [norte.id]);
+        expect(new Set(avisos(ana()).map((a: { personaId: string }) => a.personaId))).toEqual(new Set([persona.id]));
+        expect(codigoDe(servidor.pedir('personal.resumen', {}, ana()))).toBe('sin_permiso');
+        autorizar('ver', [norte.id], { anterior: 'ana@gmail.com', permisos: { 'resumen-personal': 'ver' } });
+        expect(resumen(ana())).toMatchObject({ activas: 1, jefes: [{ nombre: 'Luis Vega' }] });
+        expect(codigoDe(servidor.pedir('personal.ver', {}, ana()))).toBe('sin_permiso');
+      });
+      it('el correo llega a cada quien con lo de sus equipos, y se puede apagar', () => {
+        const { cargo, norte, sur } = conPersona();
+        guardar(ficha(cargo.id, sur.id, { nombres: 'Rita <b>', apellidos: 'Sol' }));
+        autorizar('ver', [norte.id]);
+        servidor.enviarResumenPersonal();
+        const [duena, deAna] = servidor.correos;
+        expect([duena.to, deAna.to]).toEqual([DUENO, 'ana@gmail.com']);
+        expect(duena.subject).toBe('Talento Humano: 4 pendientes, 4 urgentes');
+        expect(duena.htmlBody).toContain('Rita &#60;b&#62; Sol');
+        expect(duena.body).toContain('Rita');
+        expect(deAna.body).not.toContain('Rita');
+        servidor.pedir('configuracion.guardar', { ...valida, correoPersonal: false }, admin());
+        servidor.enviarResumenPersonal();
+        expect(servidor.correos).toHaveLength(2);
+      });
+      it('sin pendientes, sin permiso o sin cupo no se envía correo', () => {
+        const { persona } = conPersona();
+        servidor.estado.cupoDeCorreos = 0;
+        servidor.enviarResumenPersonal();
+        servidor.estado.cupoDeCorreos = 100;
+        alDia(persona.id);
+        servidor.enviarResumenPersonal();
+        expect(servidor.correos).toEqual([]);
+      });
     });
     it('si alguien borra la carpeta del Drive, se crea otra', () => {
       const { persona } = conPersona();

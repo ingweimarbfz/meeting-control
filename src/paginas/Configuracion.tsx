@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { MdBadge, MdBusiness, MdDescription, MdEdit, MdHowToReg, MdPalette, MdPhotoCamera, MdUpload } from 'react-icons/md';
+import { MdBadge, MdBusiness, MdDescription, MdEdit, MdHowToReg, MdPalette, MdPhotoCamera, MdUpload, MdWork } from 'react-icons/md';
 import { api, type Configuracion as DatosMarca, type ConfiguracionCompleta as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
@@ -116,6 +116,14 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
               <label>Autorización de las personas que agrega un líder
                 <textarea required rows={4} maxLength={4000} value={datos.textoListados} onChange={(e) => cambiar({ textoListados: e.target.value })} />
                 <small>Debe decir para qué se usarán los datos. El líder la lee a cada persona antes de agregarla.</small>
+              </label>
+            </section>
+
+            <section>
+              <h2><MdWork />Talento Humano</h2>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.correoPersonal ?? true} onChange={(e) => cambiar({ correoPersonal: e.target.checked })} />
+                <span><strong>Correo semanal de pendientes</strong><small>Los lunes, contratos y soportes vencidos o por vencer y requisitos que faltan. Llega a quienes pueden ver las hojas de vida, solo con lo de sus equipos. Si no hay pendientes no se envía.</small></span>
               </label>
             </section>
 
