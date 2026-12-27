@@ -19,6 +19,9 @@ export interface Configuracion {
   usarFoto: boolean;
   /** Separados por comas, sin los fijos «Un líder» y «Otro». */
   mediosConvocatoria: string;
+  /** Si desde el panel se corrigen datos de asistentes y de las listas de los líderes. */
+  editarAsistentes: boolean;
+  editarPersonas: boolean;
   modoRegistro: ModoRegistro;
   /** 0 es sin límite. */
   maximoPorCelular: number;
@@ -142,6 +145,9 @@ export interface Asistente extends RespuestaMedio {
   equipoId: string;
   registradoPor: string;
   conFoto: boolean;
+  /** Quién corrigió sus datos por última vez; vacío si nadie. */
+  actualizadoPor: string;
+  actualizadoEn: string;
 }
 
 export interface Panel {
@@ -392,6 +398,7 @@ export const api = {
   listarAsistentes: (eventoId: string, token: string) => pedir<Asistente[]>('asistentes.listar', { eventoId }, token),
   agregarAsistente: (eventoId: string, datos: Persona & RespuestaMedio & { foto?: string }, token: string) =>
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
+  editarAsistente: (datos: Persona & Partial<RespuestaMedio> & { id: string }, token: string) => pedir<Asistente>('asistentes.editar', datos, token),
   verFoto: (id: string, token: string) => pedir<{ foto: string }>('asistentes.foto', { id }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
   listarLideres: (token: string) => pedir<Lider[]>('lideres.listar', {}, token),

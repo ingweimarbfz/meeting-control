@@ -57,6 +57,7 @@ export function FichaAsistente({ lista, id, acceso, alElegir, alCerrar }: Props)
   ];
   if (persona.medio) datos.push(['Se enteró por', describirMedio(persona)]);
   if (persona.registradoPor) datos.push(['Registrado por', persona.registradoPor]);
+  if (persona.actualizadoPor) datos.push(['Datos corregidos por', `${persona.actualizadoPor}, ${fechaYHora(persona.actualizadoEn)}`]);
 
   return (
     <Dialogo titulo={persona.nombre} ancho alCerrar={alCerrar}>

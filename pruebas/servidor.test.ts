@@ -19,6 +19,8 @@ const valida = {
   usarUbicacion: true,
   usarFoto: true,
   mediosConvocatoria: 'Redes sociales, Radio',
+  editarAsistentes: true,
+  editarPersonas: true,
   modoRegistro: 'abierto',
   maximoPorCelular: 0,
 };
@@ -139,7 +141,7 @@ const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.r
 const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
 
 describe('permisos', () => {
-  it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
+  it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.editar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
@@ -235,6 +237,9 @@ describe('registro de asistencia', () => {
     hoja.filas.splice(1);
     servidor.cache.clear();
     cola.forEach((valor, i) => servidor.cache.set(`cola_${i}`, valor));
+    // El puesto es al azar: se fija para que esta solicitud no caiga sobre una de las que esperan.
+    const guardarEnCache = servidor.cache.set.bind(servidor.cache);
+    servidor.cache.set = (clave, valor) => guardarEnCache(clave.startsWith('cola_') ? 'cola_9' : clave, valor);
 
     expect(registrar(evento.codigo, { documento: '3333' }).datos.numero).toBe(1);
     expect(listar(evento.id).map((a: { documento: string }) => a.documento)).toEqual(['3333', '1111', '2222']);
@@ -344,6 +349,23 @@ describe('administración de asistentes', () => {
     expect(codigoDe(servidor.pedir('asistentes.agregar', { ...datos, autoriza: false }, crearToken()))).toBe('datos_invalidos');
     expect(servidor.pedir('asistentes.agregar', datos, crearToken()).ok).toBe(true);
     expect(listar(evento.id)[0]).toMatchObject({ ubicacion: 'manual', registradoPor: DUENO, distanciaM: null });
+  });
+  it('corrige los datos solo si está encendido en Configuración, y deja constancia', () => {
+    const evento = crearEvento();
+    registrar(evento.codigo, { documento: '1111' });
+    registrar(evento.codigo, { documento: '2222' });
+    const [antes] = listar(evento.id);
+    const editar = (cambios: object) => servidor.pedir('asistentes.editar', { ...antes, ...cambios, autorizacionVersion: 9 }, crearToken());
+    expect(codigoDe(editar({ nombre: 'Nombre Corregido' }))).toBe('sin_permiso');
+    servidor.pedir('configuracion.guardar', valida, crearToken());
+    expect(codigoDe(editar({ documento: '22.22' }))).toBe('ya_registrado');
+    expect(codigoDe(editar({ correo: 'x' }))).toBe('datos_invalidos');
+    expect(codigoDe(editar({ id: 'otro' }))).toBe('no_existe');
+    const guardado = editar({ nombre: 'Nombre Corregido', documento: '3333', hora: 'x', ubicacion: 'manual' }).datos;
+    expect(guardado).toEqual({ ...antes, nombre: 'Nombre Corregido', documento: '3333', actualizadoPor: DUENO, actualizadoEn: expect.any(String) });
+    expect(listar(evento.id)[0]).toEqual(guardado);
+    const { filas } = servidor.hojas.get('Asistentes')!;
+    expect(filas[1][filas[0].indexOf('autorizacion_version')]).toBe('1');
   });
   it('elimina solo el registro indicado', () => {
     const evento = crearEvento();
@@ -477,6 +499,10 @@ describe('líderes', () => {
     expect(codigoDe(servidor.pedir('personas.guardar', integrante({ documento: '5555' }), crearToken()))).toBe('datos_invalidos');
     const { datos } = servidor.pedir('personas.guardar', integrante({ id: persona.id, listaId: persona.listaId, celular: '3000000000' }), crearToken());
     expect(datos).toMatchObject({ celular: '3000000000', liderId: lider.id, lider: 'Rosa Díaz' });
+    servidor.pedir('configuracion.guardar', { ...valida, editarPersonas: false }, crearToken());
+    const cambio = integrante({ id: persona.id, listaId: persona.listaId, celular: '3111111111' });
+    expect(codigoDe(servidor.pedir('personas.guardar', cambio, crearToken()))).toBe('sin_permiso');
+    expect(servidor.pedir('lider.guardarPersona', cambio, rosa()).datos.celular).toBe('3111111111');
   });
   it('el resumen cuenta repetidas y asistentes, y el del líder solo incluye lo suyo', () => {
     crearLider();

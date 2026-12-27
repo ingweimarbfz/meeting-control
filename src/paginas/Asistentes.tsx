@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { MdDelete, MdDownload, MdGroups, MdPersonAdd, MdPhotoCamera, MdPrint, MdRefresh, MdSearch, MdVisibility } from 'react-icons/md';
+import { MdDelete, MdDownload, MdEdit, MdGroups, MdPersonAdd, MdPhotoCamera, MdPrint, MdRefresh, MdSearch, MdVisibility } from 'react-icons/md';
 import { api, type Asistente, type Configuracion, type Evento } from '../api';
 import { conFecha, descargarExcel } from '../excel';
 import { normalizar } from '../texto';
 import { fechaCorta, fechaLarga, fechaYHora, hora } from '../fechas';
 import type { Acceso } from './Marco';
 import { Avatar } from './Avatar';
+import { EditarAsistente } from './EditarAsistente';
 import { Confirmar, Dialogo } from './Dialogo';
 import { CampoFoto } from './CampoFoto';
 import { FichaAsistente, textoUbicacion } from './FichaAsistente';
-import { CampoMedio, describirMedio, MEDIO_VACIO } from './CampoMedio';
+import { CampoMedio, describirMedio, MEDIO_VACIO, mediosDe } from './CampoMedio';
 import { ReporteAsistencia } from './ReporteAsistencia';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
@@ -33,6 +34,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
   const [filtro, setFiltro] = useState<keyof typeof FILTROS>('todos');
   const [agregando, setAgregando] = useState(false);
   const [porEliminar, setPorEliminar] = useState<Asistente>();
+  const [editando, setEditando] = useState<Asistente>();
   const [viendo, setViendo] = useState('');
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState('');
@@ -151,6 +153,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
                   <td className="acciones">
                     <div>
                       <button className="boton-icono" title="Ver fotografía y datos" aria-label={`Ver fotografía y datos de ${a.nombre}`} onClick={() => setViendo(a.id)}><MdVisibility /></button>
+                      {acceso.editar && marca.editarAsistentes && <button className="boton-icono" title="Editar" aria-label={`Editar a ${a.nombre}`} onClick={() => setEditando(a)}><MdEdit /></button>}
                       {acceso.editar && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>}
                     </div>
                   </td>
@@ -162,6 +165,19 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
         {asistentes?.length === 0 && <div className="vacio"><MdGroups /><p>Todavía nadie se ha registrado en este evento.</p></div>}
       </section>
       {viendo && <FichaAsistente lista={visibles} id={viendo} acceso={acceso} alElegir={setViendo} alCerrar={() => setViendo('')} />}
+      {editando && (
+        <EditarAsistente
+          asistente={editando}
+          pideMedio={Boolean(evento?.pideMedio)}
+          marca={marca}
+          acceso={acceso}
+          alCerrar={() => setEditando(undefined)}
+          alGuardar={(nuevo) => {
+            setAsistentes((lista) => lista?.map((otro) => (otro.id === nuevo.id ? nuevo : otro)));
+            setEditando(undefined);
+          }}
+        />
+      )}
       {porEliminar && (
         <Confirmar
           titulo="Eliminar el registro"
@@ -212,7 +228,7 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
           <p className="nota">Úsalo cuando una persona presente no pueda registrarse, por ejemplo si le falla el GPS. Quedará marcado con tu correo.</p>
           {marca.usarFoto && evento.pideFoto && <CampoFoto foto={foto} cambiar={setFoto} trasera opcional />}
           <div className="rejilla"><CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
-            {evento.pideMedio && <CampoMedio opcional medios={[...marca.mediosConvocatoria.split(', ').filter(Boolean), 'Un líder', 'Otro']} datos={medio} cambiar={setMedio} />}
+            {evento.pideMedio && <CampoMedio opcional medios={mediosDe(marca)} datos={medio} cambiar={setMedio} />}
           </div>
           <label className="casilla">
             <input type="checkbox" required checked={datos.mayorDeEdad} onChange={(e) => setDatos({ ...datos, mayorDeEdad: e.target.checked })} />

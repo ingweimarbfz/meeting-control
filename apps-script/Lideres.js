@@ -151,8 +151,9 @@ function personaParaPanel(fila, lider, tambienEn) {
   };
 }
 
-/** Sin `lider` la solicitud es de un administrador, que solo corrige personas ya creadas. */
-function guardarPersona(datos, lider) {
+/** Sin `lider` la solicitud es de `admin`, que solo corrige personas ya creadas. */
+function guardarPersona(datos, lider, admin) {
+  if (!lider) exigirEdicion('editarPersonas');
   const campos = Object.assign(validarPersona(datos), validarTerritorio(datos, true));
   if (lider && !perfilCompleto(lider)) throw errorApi('perfil_incompleto', 'Completa tus datos antes de agregar personas.');
   if (!lider && !datos.id) throw errorApi('datos_invalidos', 'Solo un líder puede agregar personas a sus listas.');
@@ -172,7 +173,12 @@ function guardarPersona(datos, lider) {
     const ahora = new Date().toISOString();
     let persona;
     if (actual) {
-      persona = Object.assign({}, actual, campos, { actualizado_en: ahora });
+      persona = Object.assign({}, actual, campos, {
+        // Corregir un dato no es aceptar de nuevo la autorización.
+        autorizacion_version: actual.autorizacion_version,
+        actualizado_en: ahora,
+        actualizado_por: (lider || admin).correo,
+      });
       reemplazarFila('Personas', actual.id, persona);
     } else {
       persona = Object.assign(campos, { id: Utilities.getUuid(), lider_id: liderId, autorizado_en: ahora, creado_en: ahora });

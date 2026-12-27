@@ -22,6 +22,7 @@ const ACCIONES = {
   'asistentes.listar': { modulo: 'asistentes', nivel: 'ver', ejecutar: (datos) => listarAsistentes(datos.eventoId) },
   'asistentes.foto': { modulo: 'asistentes', nivel: 'ver', ejecutar: (datos) => verFoto(datos.id) },
   'asistentes.agregar': { modulo: 'asistentes', nivel: 'editar', ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
+  'asistentes.editar': { modulo: 'asistentes', nivel: 'editar', ejecutar: (datos, admin) => editarAsistente(datos, admin) },
   'asistentes.eliminar': { modulo: 'asistentes', nivel: 'editar', ejecutar: (datos) => eliminarAsistente(datos.id) },
   // Sin módulo: repartir permisos es solo para quien tiene acceso total.
   'usuarios.modulos': { ejecutar: () => listarModulos() },
@@ -40,7 +41,7 @@ const ACCIONES = {
   'listados.ver': { modulo: 'listados', nivel: 'ver', ejecutar: () => verListados() },
   'listas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => guardarLista(datos) },
   'listas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarLista(datos.id) },
-  'personas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => guardarPersona(datos) },
+  'personas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos, admin) => guardarPersona(datos, null, admin) },
   'personas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarPersona(datos.id) },
   // Un líder solo alcanza sus propias listas: siempre se filtra por la fila de quien entró.
   'lider.ver': { deLider: true, ejecutar: (_datos, lider) => verLider(lider) },

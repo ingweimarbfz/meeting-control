@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { MdInsights, MdLock, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
 import type { IconType } from 'react-icons';
 import { ErrorApi, type Aviso, type Avisos, type Configuracion } from '../api';
 import { leerIdentidad, olvidarSesionGoogle } from '../google';
+import { guardarSesion, leerSesion } from '../sesion';
 import { Avatar } from './Avatar';
 import { BotonGoogle } from './BotonGoogle';
 import { Campana } from './Campana';
 import { Marca } from './Marca';
+import { Mensaje } from './Mensaje';
 import { useToast } from './Toast';
 
 /** Acceso que recibe cada sección. */
@@ -41,8 +43,8 @@ const enPantallaAncha = () => window.innerWidth > 1024;
 
 /** Ingreso con Google, menú y barra superior que comparten el administrador y los líderes. */
 export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, avisos, children }: Props<Usuario>) {
-  // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
   const [sesion, setSesion] = useState<{ token: string; usuario: Usuario; foto: string }>();
+  const [retomando, setRetomando] = useState(() => leerSesion(base));
   const [aviso, setAviso] = useState('');
   const [abierto, setAbierto] = useState(enPantallaAncha);
   const [avisar, toast] = useToast();
@@ -50,9 +52,35 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
 
   const salir = (mensaje = '') => {
     olvidarSesionGoogle();
+    guardarSesion(base, '');
     setAviso(mensaje);
     setSesion(undefined);
   };
+
+  const abrir = async (token: string) => {
+    const usuario = await entrar(token);
+    guardarSesion(base, token);
+    setSesion({ token, usuario, foto: leerIdentidad(token).foto });
+  };
+
+  const retomar = () => {
+    abrir(retomando).then(() => setRetomando(''), (error) => {
+      // Sin internet la sesión sigue sirviendo: se puede intentar de nuevo.
+      if (error instanceof ErrorApi && ['sesion_invalida', 'sin_permiso'].includes(error.codigo)) {
+        salir(error.message);
+        setRetomando('');
+      } else {
+        setAviso((error as Error).message);
+      }
+    });
+  };
+  useEffect(() => { if (retomando) retomar(); }, []);
+
+  if (!sesion && retomando) {
+    return aviso
+      ? <Mensaje titulo="No pudimos abrir el panel" texto={aviso} alReintentar={() => { setAviso(''); retomar(); }} />
+      : <Mensaje titulo="Cargando…" />;
+  }
 
   if (!sesion) {
     return (
@@ -61,10 +89,7 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
         titulo={titulo}
         texto={texto}
         aviso={aviso}
-        entrar={async (token) => {
-          const usuario = await entrar(token);
-          setSesion({ token, usuario, foto: leerIdentidad(token).foto });
-        }}
+        entrar={abrir}
       />
     );
   }
