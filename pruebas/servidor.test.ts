@@ -18,6 +18,7 @@ const valida = {
   mostrarContacto: true,
   usarUbicacion: true,
   usarFoto: true,
+  mediosConvocatoria: 'Redes sociales, Radio',
   modoRegistro: 'abierto',
   maximoPorCelular: 0,
 };
@@ -33,7 +34,7 @@ describe('instalar', () => {
     eventos.filas = eventos.filas.map((fila) => fila.slice(0, 14));
     servidor.pedir('configuracion.guardar', { ...valida, colorPrincipal: '#0B6068' }, crearToken());
     servidor.instalar();
-    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto']);
+    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio']);
     const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
     expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '', pideUbicacion: true, pideFoto: false });
     expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
@@ -138,7 +139,7 @@ const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.r
 const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
 
 describe('permisos', () => {
-  it.each(['usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
+  it.each(['convocatoria.ver', 'usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
@@ -154,7 +155,7 @@ describe('eventos', () => {
     const { datos } = servidor.pedir('evento.ver', { codigo: ` ${evento.codigo.toLowerCase()} ` });
     expect(datos).toEqual({
       codigo: evento.codigo, nombre: 'Encuentro', lugar: 'Salón', direccion: 'Calle 5',
-      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, pideUbicacion: true, pideFoto: false, modo: 'abierto', maximoPorCelular: 0,
+      inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, pideUbicacion: true, pideFoto: false, medios: [], modo: 'abierto', maximoPorCelular: 0,
     });
   });
   it.each(['', 'NOEXISTE', undefined])('avisa cuando el código es %s', (codigo) => {
@@ -912,5 +913,61 @@ describe('permisos por módulo', () => {
     limitar({ eventos: 'ver' });
     servidor.pedir('administradores.invitar', { correo: 'ana@gmail.com', sitio: 'https://ejemplo.com/' }, crearToken());
     expect(servidor.correos.at(-1)!.body).toContain('Rol: Usuario del panel');
+  });
+});
+
+describe('medios de convocatoria', () => {
+  const abrir = () => {
+    servidor.pedir('configuracion.guardar', { ...valida, mediosConvocatoria: 'Radio, Un amigo, Radio, Otro' }, crearToken());
+    return crearEvento({ pideMedio: true });
+  };
+  const ver = () => servidor.pedir('convocatoria.ver', {}, crearToken()).datos;
+
+  it('la pregunta solo aparece en los eventos que la activan, con las opciones de la configuración', () => {
+    const evento = abrir();
+    expect(servidor.pedir('evento.ver', { codigo: evento.codigo }).datos.medios).toEqual(['Radio', 'Un amigo', 'Un líder', 'Otro']);
+    const sin = crearEvento();
+    expect(servidor.pedir('evento.ver', { codigo: sin.codigo }).datos.medios).toEqual([]);
+    registrar(sin.codigo, { medio: 'Radio', medioDetalle: '' });
+    expect(listar(sin.id)[0].medio).toBe('');
+  });
+  it('exige una respuesta, y el nombre si fue un líder', () => {
+    const { codigo, id } = abrir();
+    expect(codigoDe(registrar(codigo, { medio: '' }))).toBe('datos_invalidos');
+    expect(codigoDe(registrar(codigo, { medio: 'Un líder', medioDetalle: ' ' }))).toBe('datos_invalidos');
+    expect(registrar(codigo, { medio: 'Un líder', medioDetalle: 'Rosa  Díaz' }).ok).toBe(true);
+    expect(listar(id)[0]).toMatchObject({ medio: 'Un líder', medioDetalle: 'Rosa Díaz' });
+  });
+  it('acepta una web anterior, una opción que ya no existe y el registro manual sin respuesta', () => {
+    const { codigo, id } = abrir();
+    expect(registrar(codigo, { documento: '1111' }).ok).toBe(true);
+    expect(registrar(codigo, { documento: '2222', medio: 'Prensa', medioDetalle: 'x' }).ok).toBe(true);
+    expect(servidor.pedir('asistentes.agregar', { ...persona(codigo, { documento: '3333', medio: '' }), eventoId: id }, crearToken()).ok).toBe(true);
+    expect(listar(id).map((a: { medio: string; medioDetalle: string }) => [a.medio, a.medioDetalle]).sort()).toEqual([['', ''], ['', ''], ['Otro', 'Prensa']]);
+  });
+  it('una web anterior no apaga la pregunta al editar el evento', () => {
+    const { pideMedio, ...anterior } = abrir();
+    expect(pideMedio).toBe(true);
+    expect(servidor.pedir('eventos.guardar', anterior, crearToken()).datos.pideMedio).toBe(true);
+    expect(servidor.pedir('eventos.guardar', { ...anterior, pideMedio: false }, crearToken()).datos.pideMedio).toBe(false);
+  });
+  it('suma las respuestas por evento y reconoce a los líderes registrados', () => {
+    const lider = (nombre: string, correo: string, documento: string) => servidor.pedir('lideres.guardar', {
+      nombre, correo, documento, celular: '', sector: '', departamento: '', ciudad: '', zonaTipo: '', zonaNombre: '',
+    }, crearToken());
+    lider('Rosa María Díaz', 'rosa@gmail.com', '9001');
+    lider('Juan Pérez Gil', 'juan@gmail.com', '9002');
+    lider('Juan Pérez Mora', 'juan2@gmail.com', '9003');
+    const { codigo, id } = abrir();
+    crearEvento();
+    const respuestas = [['Radio', ''], ['Radio', ''], ['Un líder', 'rosa diaz'], ['Un líder', 'juan perez'], ['Un líder', 'Rosa'], ['Otro', 'Perifoneo']];
+    respuestas.forEach(([medio, medioDetalle], i) => registrar(codigo, { documento: `500${i}`, medio, medioDetalle }));
+    registrar(codigo, { documento: '6000' });
+    expect(ver()).toEqual([{
+      id, nombre: expect.any(String), inicia: expect.any(String), asistentes: 7,
+      medios: { Radio: 2, 'Un líder': 3, Otro: 1 },
+      lideres: [{ nombre: 'Rosa María Díaz', registrado: true }, { nombre: 'juan perez', registrado: false }, { nombre: 'Rosa', registrado: false }],
+      otros: ['Perifoneo'],
+    }]);
   });
 });

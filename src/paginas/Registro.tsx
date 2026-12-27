@@ -7,6 +7,7 @@ import { agregarPendiente, conReintentos, equipoId, esTemporal, verPendientes } 
 import { ErrorUbicacion, pedirUbicacion } from '../ubicacion';
 import { BotonGoogle } from './BotonGoogle';
 import { CampoFoto } from './CampoFoto';
+import { CampoMedio, MEDIO_VACIO } from './CampoMedio';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Resultado {
@@ -27,6 +28,7 @@ export function Registro({ evento, marca, mesa }: Props) {
   const [datos, setDatos] = useState(PERSONA_VACIA);
   const [foto, setFoto] = useState('');
   const [codigo, setCodigo] = useState('');
+  const [medio, setMedio] = useState(MEDIO_VACIO);
   // Una copia guardada antes de esta opción no la trae: esos eventos siempre pedían ubicación.
   const pideUbicacion = evento.pideUbicacion !== false;
   const [paso, setPaso] = useState('');
@@ -54,6 +56,7 @@ export function Registro({ evento, marca, mesa }: Props) {
         ...datos,
         ...ubicacion,
         ...(evento.pideFoto && { foto }),
+        ...(evento.medios?.length && medio),
         id: id.current,
         codigo: evento.codigo,
         codigoDictado: codigo,
@@ -87,6 +90,7 @@ export function Registro({ evento, marca, mesa }: Props) {
     id.current = crypto.randomUUID();
     setDatos(PERSONA_VACIA);
     setFoto('');
+    setMedio(MEDIO_VACIO);
     setResultado(undefined);
   };
 
@@ -128,6 +132,7 @@ export function Registro({ evento, marca, mesa }: Props) {
         {/* Va primero: algunos celulares recargan la página al abrir la cámara y se perdería lo escrito. */}
         {evento.pideFoto && <CampoFoto foto={foto} cambiar={setFoto} trasera={Boolean(mesa)} />}
         <CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
+        {Boolean(evento.medios?.length) && <CampoMedio medios={evento.medios!} datos={medio} cambiar={setMedio} />}
         {evento.pideCodigo && (
           <label>Código de la reunión
             <input required inputMode="numeric" pattern="\d{4}" maxLength={4} autoComplete="off" title="4 números" value={codigo} onChange={(e) => setCodigo(e.target.value)} />

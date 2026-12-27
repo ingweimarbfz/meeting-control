@@ -31,7 +31,7 @@ function registrarAsistencia(datos, token) {
 
   return guardarAsistente(
     evento,
-    Object.assign(persona, ubicacion, {
+    Object.assign(persona, ubicacion, validarMedio(evento, datos, true), {
       id,
       foto,
       hora_dispositivo: Number.isNaN(capturado) ? '' : new Date(capturado).toISOString(),
@@ -48,7 +48,7 @@ function agregarAsistente(datos, admin) {
   if (!evento) throw errorApi('no_existe', 'Ese evento ya no existe. Recarga la página.');
   return guardarAsistente(
     evento,
-    Object.assign(validarPersona(datos), {
+    Object.assign(validarPersona(datos), validarMedio(evento, datos, false), {
       id: Utilities.getUuid(),
       // Al agregar a mano la fotografía es opcional.
       foto: loQuePide(evento).foto && datos.foto ? validarFoto(datos.foto) : '',
@@ -235,6 +235,8 @@ function listarAsistentes(eventoId) {
       equipoId: fila.equipo_id,
       registradoPor: fila.registrado_por,
       conFoto: Boolean(fila.foto_libro),
+      medio: fila.medio || '',
+      medioDetalle: fila.medio_detalle || '',
     }));
 }
 

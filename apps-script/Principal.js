@@ -15,6 +15,7 @@ const ACCIONES = {
   'lista.registrar': { publica: true, ejecutar: (datos) => registrarEnLista(datos) },
   'sesion.ver': { basica: true, ejecutar: (_datos, admin) => verSesion(admin) },
   'panel.ver': { modulo: 'dashboard', nivel: 'ver', ejecutar: (datos) => verPanel(datos) },
+  'convocatoria.ver': { modulo: 'convocatoria', nivel: 'ver', ejecutar: () => verConvocatoria() },
   'eventos.listar': { modulo: ['eventos', 'asistentes'], nivel: 'ver', ejecutar: () => listarEventos() },
   'eventos.guardar': { modulo: 'eventos', nivel: 'editar', ejecutar: (datos, admin) => guardarEvento(datos, admin) },
   'eventos.cerrar': { modulo: 'eventos', nivel: 'editar', ejecutar: (datos) => cerrarEvento(datos.id) },

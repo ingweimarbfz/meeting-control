@@ -55,6 +55,17 @@ En **Configuración** se enciende o se apaga cada una para toda la aplicación, 
 - En **Asistentes**, el ojo de cada fila abre la fotografía con los datos de la persona.
 - Las fotografías se reducen y se guardan en hojas de cálculo aparte, privadas, en el Drive de la misma cuenta (`Asistencia a eventos: fotografías`, 500 por hoja). No las compartas ni las borres. Al eliminar a un asistente se borra también su foto.
 
+### Medios de convocatoria
+
+Al crear o editar un evento se activa **¿Cómo se enteró de la convocatoria?** Quien se registra elige una opción; si elige «Un líder» debe escribir su nombre, y en «Otro» puede escribir cuál.
+
+- Las opciones se cambian en Configuración. «Un líder» y «Otro» siempre están.
+- **Medios de convocatoria**, en el menú, muestra el medio principal, las personas por medio, los líderes que más convocan y el resultado de cada evento.
+- El nombre del líder es texto libre, para no publicar quiénes son. El dashboard lo une con el líder registrado si el nombre escrito coincide con uno solo.
+- La respuesta también sale en la ficha de cada asistente y en el Excel.
+
+Al actualizar desde una versión sin esta pregunta, ejecuta `instalar` **antes** de crear la versión nueva.
+
 ### Quién puede registrar
 
 Se elige en **Configuración** y cada evento puede cambiarlo:

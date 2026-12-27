@@ -17,6 +17,8 @@ export interface Configuracion {
   /** Apagadas aquí, ningún evento las pide ni las ofrece. */
   usarUbicacion: boolean;
   usarFoto: boolean;
+  /** Separados por comas, sin los fijos «Un líder» y «Otro». */
+  mediosConvocatoria: string;
   modoRegistro: ModoRegistro;
   /** 0 es sin límite. */
   maximoPorCelular: number;
@@ -39,6 +41,8 @@ export interface EventoPublico {
   pideCodigo: boolean;
   pideUbicacion: boolean;
   pideFoto: boolean;
+  /** Opciones de cómo se enteró; vacío o ausente si el evento no lo pregunta. */
+  medios?: string[];
   modo: ModoRegistro;
   maximoPorCelular: number;
 }
@@ -63,6 +67,8 @@ export interface DatosEvento {
   modoRegistro: ModoRegistro | '';
   pideUbicacion: boolean;
   pideFoto: boolean;
+  /** Pregunta cómo se enteró de la convocatoria. */
+  pideMedio: boolean;
 }
 
 export interface Evento extends DatosEvento {
@@ -84,7 +90,25 @@ export interface Persona {
   autorizacionVersion: number;
 }
 
-export interface Registro extends Persona {
+export interface RespuestaMedio {
+  medio: string;
+  /** Nombre del líder, o cuál es el otro medio. */
+  medioDetalle: string;
+}
+
+/** Respuestas de un evento sobre cómo se enteraron. */
+export interface ConvocatoriaDeEvento {
+  id: string;
+  nombre: string;
+  inicia: string;
+  asistentes: number;
+  medios: Record<string, number>;
+  /** Uno por cada persona que llegó por un líder. */
+  lideres: { nombre: string; registrado: boolean }[];
+  otros: string[];
+}
+
+export interface Registro extends Persona, Partial<RespuestaMedio> {
   id: string;
   codigo: string;
   codigoDictado: string;
@@ -98,7 +122,7 @@ export interface Registro extends Persona {
   equipoId: string;
 }
 
-export interface Asistente {
+export interface Asistente extends RespuestaMedio {
   id: string;
   nombre: string;
   documento: string;
@@ -355,11 +379,12 @@ export const api = {
   invitarUsuario: (correo: string, token: string) => pedir<{ correo: string }>('administradores.invitar', { correo, sitio: SITIO }, token),
   invitarLider: (id: string, token: string) => pedir<{ correo: string }>('lideres.invitar', { id, sitio: SITIO }, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
+  verConvocatoria: (token: string) => pedir<ConvocatoriaDeEvento[]>('convocatoria.ver', {}, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
   guardarEvento: (datos: DatosEvento, token: string) => pedir<Evento>('eventos.guardar', datos, token),
   cerrarEvento: (id: string, token: string) => pedir<Evento>('eventos.cerrar', { id }, token),
   listarAsistentes: (eventoId: string, token: string) => pedir<Asistente[]>('asistentes.listar', { eventoId }, token),
-  agregarAsistente: (eventoId: string, datos: Persona & { foto?: string }, token: string) =>
+  agregarAsistente: (eventoId: string, datos: Persona & RespuestaMedio & { foto?: string }, token: string) =>
     pedir<{ numero: number }>('asistentes.agregar', { ...datos, eventoId }, token),
   verFoto: (id: string, token: string) => pedir<{ foto: string }>('asistentes.foto', { id }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),

@@ -134,6 +134,7 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
     modoRegistro: evento?.modoRegistro ?? '',
     pideUbicacion: evento?.pideUbicacion ?? true,
     pideFoto: evento?.pideFoto ?? false,
+    pideMedio: evento?.pideMedio ?? false,
   }));
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
@@ -221,8 +222,7 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
             <input type="datetime-local" required value={datos.termina} onChange={(e) => cambiar({ termina: e.target.value })} />
           </label>
         </div>
-        {(marca.usarUbicacion || marca.usarFoto) && (
-          <fieldset className="pide">
+        <fieldset className="pide">
             <legend>Qué se pide al registrarse</legend>
             {marca.usarUbicacion && (
               <label className="interruptor">
@@ -236,8 +236,11 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
                 <span><strong>Fotografía</strong><small>Cada persona se toma una foto. Solo la ve quien tenga permiso en Asistentes.</small></span>
               </label>
             )}
-          </fieldset>
-        )}
+            <label className="interruptor">
+              <input type="checkbox" role="switch" checked={datos.pideMedio} onChange={(e) => cambiar({ pideMedio: e.target.checked })} />
+              <span><strong>¿Cómo se enteró de la convocatoria?</strong><small>Redes sociales, un amigo, un líder con su nombre… Los resultados están en Medios de convocatoria.</small></span>
+            </label>
+        </fieldset>
         {!conUbicacion && !conFoto && (
           <p className="aviso-ojo">Este evento no pide ubicación ni fotografía: quien tenga el enlace podrá registrarse desde cualquier lugar durante el horario. Un código de la reunión ayuda a evitarlo.</p>
         )}

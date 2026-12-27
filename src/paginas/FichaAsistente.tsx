@@ -3,6 +3,7 @@ import { MdChevronLeft, MdChevronRight, MdNoPhotography } from 'react-icons/md';
 import { api, type Asistente } from '../api';
 import { fechaYHora } from '../fechas';
 import type { Acceso } from './Marco';
+import { describirMedio } from './CampoMedio';
 import { Dialogo } from './Dialogo';
 
 export const textoUbicacion = (a: Asistente) => {
@@ -54,6 +55,7 @@ export function FichaAsistente({ lista, id, acceso, alElegir, alCerrar }: Props)
     ['Hora de registro', fechaYHora(persona.hora)],
     ['Ubicación', textoUbicacion(persona)],
   ];
+  if (persona.medio) datos.push(['Se enteró por', describirMedio(persona)]);
   if (persona.registradoPor) datos.push(['Registrado por', persona.registradoPor]);
 
   return (

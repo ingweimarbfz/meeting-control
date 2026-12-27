@@ -9,6 +9,7 @@ import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
 import { CampoFoto } from './CampoFoto';
 import { FichaAsistente, textoUbicacion } from './FichaAsistente';
+import { CampoMedio, describirMedio, MEDIO_VACIO } from './CampoMedio';
 import { CamposPersona, PERSONA_VACIA } from './CamposPersona';
 
 interface Props {
@@ -72,10 +73,10 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
     if (!evento) return;
     await descargarExcel(
       conFecha(`Asistentes - ${evento.nombre}`, evento.inicia),
-      [['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Hora', 26], ['Ubicación', 22], ['Sin conexión', 14], ['Registros desde el mismo equipo', 20], ['Registrado por', 26], ['Fotografía', 12]],
+      [['Nombre', 28], ['Documento', 16], ['Sexo', 16], ['Celular', 16], ['Correo', 28], ['Dirección', 28], ['Hora', 26], ['Ubicación', 22], ['Sin conexión', 14], ['Registros desde el mismo equipo', 20], ['Registrado por', 26], ['Fotografía', 12], ['Cómo se enteró', 30]],
       visibles.map((a) => [
         a.nombre, a.documento, a.sexo, a.celular, a.correo, a.direccion, fechaYHora(a.hora), textoUbicacion(a),
-        a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor, a.conFoto ? 'Sí' : 'No',
+        a.sinConexion ? 'Sí' : 'No', String(porEquipo[a.equipoId] ?? ''), a.registradoPor, a.conFoto ? 'Sí' : 'No', describirMedio(a),
       ]),
     );
   };
@@ -175,6 +176,7 @@ interface ManualProps {
 function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
   const [datos, setDatos] = useState(PERSONA_VACIA);
   const [foto, setFoto] = useState('');
+  const [medio, setMedio] = useState(MEDIO_VACIO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
 
@@ -183,7 +185,7 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
     setGuardando(true);
     setError('');
     try {
-      await api.agregarAsistente(evento.id, { ...datos, foto, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
+      await api.agregarAsistente(evento.id, { ...datos, ...medio, foto, autorizacionVersion: marca.autorizacionVersion }, acceso.token);
       acceso.avisar(`${datos.nombre} quedó en el evento.`);
       alGuardar();
     } catch (e) {
@@ -198,7 +200,9 @@ function Manual({ evento, marca, acceso, alCerrar, alGuardar }: ManualProps) {
         <div className="dialogo-cuerpo">
           <p className="nota">Úsalo cuando una persona presente no pueda registrarse, por ejemplo si le falla el GPS. Quedará marcado con tu correo.</p>
           {marca.usarFoto && evento.pideFoto && <CampoFoto foto={foto} cambiar={setFoto} trasera opcional />}
-          <div className="rejilla"><CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} /></div>
+          <div className="rejilla"><CamposPersona datos={datos} cambiar={(cambio) => setDatos((actual) => ({ ...actual, ...cambio }))} />
+            {evento.pideMedio && <CampoMedio opcional medios={[...marca.mediosConvocatoria.split(', ').filter(Boolean), 'Un líder', 'Otro']} datos={medio} cambiar={setMedio} />}
+          </div>
           <label className="casilla">
             <input type="checkbox" required checked={datos.mayorDeEdad} onChange={(e) => setDatos({ ...datos, mayorDeEdad: e.target.checked })} />
             Es mayor de 18 años

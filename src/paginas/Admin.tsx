@@ -1,7 +1,8 @@
-import { MdAdminPanelSettings, MdBadge, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings } from 'react-icons/md';
+import { MdAdminPanelSettings, MdBadge, MdCampaign, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings } from 'react-icons/md';
 import { api, type Administrador, type Configuracion as DatosMarca } from '../api';
 import { Asistentes } from './Asistentes';
 import { Configuracion } from './Configuracion';
+import { Convocatoria } from './Convocatoria';
 import { Dashboard } from './Dashboard';
 import { Eventos } from './Eventos';
 import { Lideres } from './Lideres';
@@ -14,7 +15,7 @@ import { Usuarios } from './Usuarios';
 // La clave de cada módulo es la misma de MODULOS, en apps-script/Permisos.js.
 export const MODULOS = [
   ['General', [['dashboard', 'Dashboard', MdDashboard]]],
-  ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups]]],
+  ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups], ['convocatoria', 'Medios de convocatoria', MdCampaign]]],
   ['Líderes', [['resumen-lideres', 'Dashboard de líderes', MdInsights], ['lideres', 'Líderes', MdBadge], ['listados', 'Listados', MdContacts]]],
   ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
 ] as const satisfies Menu;
@@ -74,6 +75,7 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
             {actual === 'dashboard' && <Dashboard acceso={acceso} />}
             {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} verAsistentes={Boolean(permisos.asistentes)} />}
             {actual === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
+            {actual === 'convocatoria' && <Convocatoria acceso={acceso} />}
             {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
             {actual === 'lideres' && <Lideres acceso={acceso} verListados={Boolean(permisos.listados)} />}
             {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
