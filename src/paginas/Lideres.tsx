@@ -6,7 +6,7 @@ import { Avatar } from './Avatar';
 import { CamposLider } from './CamposLider';
 import { describirZona, TERRITORIO_VACIO } from './CamposTerritorio';
 import { Confirmar, Dialogo } from './Dialogo';
-import { AvisoInvitacion, CasillaInvitacion, useInvitacion } from './Invitacion';
+import { CasillaInvitacion, enviarInvitacion } from './Invitacion';
 import type { Acceso } from './Marco';
 
 const VACIO = { nombre: '', correo: '', documento: '', celular: '', sector: '', activo: true, ...TERRITORIO_VACIO };
@@ -18,9 +18,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   const [editando, setEditando] = useState<Lider | 'nuevo'>();
   const [porEliminar, setPorEliminar] = useState<Lider>();
   const [eliminando, setEliminando] = useState(false);
-  const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
-  const { aviso, enviar } = useInvitacion(acceso);
 
   useEffect(() => {
     const fallo = (e: unknown) => setError(acceso.fallo(e));
@@ -32,13 +30,13 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   const visibles = lideres?.filter((l) => normalizar(`${l.nombre} ${l.correo} ${l.documento} ${l.sector} ${l.ciudad}`).includes(normalizar(busqueda.trim())));
 
   const eliminar = async (lider: Lider) => {
-    setError('');
     setEliminando(true);
     try {
       await api.eliminarLider(lider.id, acceso.token);
       setLideres((lista) => lista?.filter((otro) => otro.id !== lider.id));
+      acceso.avisar('Eliminaste al líder.');
     } catch (e) {
-      setError(acceso.fallo(e));
+      acceso.avisar(acceso.fallo(e), true);
     } finally {
       setEliminando(false);
       setPorEliminar(undefined);
@@ -55,15 +53,14 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
         <div className="fila">
           <button
             className="boton-claro"
-            onClick={() => navigator.clipboard.writeText(enlace).then(() => setCopiado(true), () => setError(`No pudimos copiarlo. El enlace es ${enlace}`))}
+            onClick={() => navigator.clipboard.writeText(enlace).then(() => acceso.avisar('Enlace copiado.'), () => acceso.avisar(`No pudimos copiarlo. El enlace es ${enlace}`, true))}
           >
-            <MdContentCopy />{copiado ? 'Enlace copiado' : 'Copiar enlace de ingreso'}
+            <MdContentCopy />Copiar enlace de ingreso
           </button>
           <button className="boton" onClick={() => setEditando('nuevo')}><MdPersonAdd />Nuevo líder</button>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
-      <AvisoInvitacion aviso={aviso} />
       {!lideres && !error && <p className="cargando">Cargando líderes…</p>}
       {lideres?.length === 0 && <section className="tarjeta vacio"><MdBadge /><p>Todavía no hay líderes. Crea el primero y envíale el enlace de ingreso.</p></section>}
       {visibles && lideres!.length > 0 && (
@@ -90,7 +87,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
                       <td className="acciones">
                         <div>
                           <a className="boton-icono" title="Ver sus listas" aria-label={`Ver las listas de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>
-                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviar(l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>
+                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviarInvitacion(acceso, l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${l.nombre}`} onClick={() => setEditando(l)}><MdEdit /></button>
                           {l.personas === 0 && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${l.nombre}`} onClick={() => setPorEliminar(l)}><MdDelete /></button>}
                         </div>
@@ -112,7 +109,8 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
           alGuardar={(lider, invitar) => {
             setLideres((lista = []) => [...lista.filter((otro) => otro.id !== lider.id), lider].sort((a, b) => a.nombre.localeCompare(b.nombre)));
             setEditando(undefined);
-            if (invitar) enviar(lider.nombre, () => api.invitarLider(lider.id, acceso.token));
+            acceso.avisar(`Guardaste a ${lider.nombre}.`);
+            if (invitar) void enviarInvitacion(acceso, lider.nombre, () => api.invitarLider(lider.id, acceso.token));
           }}
         />
       )}

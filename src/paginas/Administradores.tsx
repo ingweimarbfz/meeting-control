@@ -3,7 +3,7 @@ import { MdContentCopy, MdDelete, MdEdit, MdMailOutline, MdPersonAdd } from 'rea
 import { api, SITIO, type CuentaAdministrador } from '../api';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
-import { AvisoInvitacion, CasillaInvitacion, useInvitacion } from './Invitacion';
+import { CasillaInvitacion, enviarInvitacion } from './Invitacion';
 import type { Acceso } from './Marco';
 
 export function Administradores({ acceso, propio }: { acceso: Acceso; propio: string }) {
@@ -11,9 +11,7 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
   const [editando, setEditando] = useState<CuentaAdministrador | 'nuevo'>();
   const [porEliminar, setPorEliminar] = useState<CuentaAdministrador>();
   const [eliminando, setEliminando] = useState(false);
-  const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState('');
-  const { aviso, enviar } = useInvitacion(acceso);
   const enlace = `${SITIO}#/admin`;
 
   useEffect(() => {
@@ -21,13 +19,13 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
   }, []);
 
   const eliminar = async ({ correo }: CuentaAdministrador) => {
-    setError('');
     setEliminando(true);
     try {
       await api.eliminarAdministrador(correo, acceso.token);
       setLista((actual) => actual?.filter((otro) => otro.correo !== correo));
+      acceso.avisar('Eliminaste al administrador.');
     } catch (e) {
-      setError(acceso.fallo(e));
+      acceso.avisar(acceso.fallo(e), true);
     } finally {
       setEliminando(false);
       setPorEliminar(undefined);
@@ -42,14 +40,13 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
           <p>Ven y cambian todo: eventos, asistentes, líderes, listados y configuración.</p>
         </div>
         <div className="fila">
-          <button className="boton-claro" onClick={() => navigator.clipboard.writeText(enlace).then(() => setCopiado(true), () => setError(`No pudimos copiarlo. El enlace es ${enlace}`))}>
-            <MdContentCopy />{copiado ? 'Enlace copiado' : 'Copiar enlace de ingreso'}
+          <button className="boton-claro" onClick={() => navigator.clipboard.writeText(enlace).then(() => acceso.avisar('Enlace copiado.'), () => acceso.avisar(`No pudimos copiarlo. El enlace es ${enlace}`, true))}>
+            <MdContentCopy />Copiar enlace de ingreso
           </button>
           <button className="boton" onClick={() => setEditando('nuevo')}><MdPersonAdd />Nuevo administrador</button>
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
-      <AvisoInvitacion aviso={aviso} />
       {!lista && !error && <p className="cargando">Cargando administradores…</p>}
       {lista && (
         <section className="tarjeta tabla">
@@ -67,7 +64,7 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
                     <td className="acciones">
                       {!fijo && (
                         <div>
-                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${nombre}`} disabled={!a.activo} onClick={() => enviar(nombre, () => api.invitarAdministrador(a.correo, acceso.token))}><MdMailOutline /></button>
+                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${nombre}`} disabled={!a.activo} onClick={() => enviarInvitacion(acceso, nombre, () => api.invitarAdministrador(a.correo, acceso.token))}><MdMailOutline /></button>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${nombre}`} onClick={() => setEditando(a)}><MdEdit /></button>
                           <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>
                         </div>
@@ -89,7 +86,8 @@ export function Administradores({ acceso, propio }: { acceso: Acceso; propio: st
             const anterior = editando === 'nuevo' ? undefined : editando.correo;
             setLista((actual = []) => (anterior ? actual.map((otro) => (otro.correo === anterior ? guardado : otro)) : [...actual, guardado]));
             setEditando(undefined);
-            if (invitar) enviar(guardado.nombre, () => api.invitarAdministrador(guardado.correo, acceso.token));
+            acceso.avisar(`Guardaste a ${guardado.nombre}.`);
+            if (invitar) void enviarInvitacion(acceso, guardado.nombre, () => api.invitarAdministrador(guardado.correo, acceso.token));
           }}
         />
       )}

@@ -1,15 +1,14 @@
-import QRCode from 'qrcode';
 import { useEffect, useState, type FormEvent } from 'react';
-import { MdAdd, MdArrowBack, MdContentCopy, MdDownload, MdEdit, MdEvent, MdGroups, MdLock, MdMyLocation, MdPrint, MdQrCode } from 'react-icons/md';
-import { api, type Configuracion, type DatosEvento, type EstadoEvento, type Evento } from '../api';
+import { MdAdd, MdEdit, MdEvent, MdGroups, MdLock, MdMyLocation, MdQrCode } from 'react-icons/md';
+import { api, SITIO, type Configuracion, type DatosEvento, type EstadoEvento, type Evento } from '../api';
 import { aCampo, deCampo, fechaLarga, fechaYHora, hora } from '../fechas';
 import { escribirPunto, leerPunto } from '../punto';
 import { pedirUbicacion } from '../ubicacion';
 import type { Acceso } from './Marco';
+import { AficheQr } from './AficheQr';
 import { Avatar } from './Avatar';
 import { Confirmar } from './Dialogo';
 import { Mapa } from './Mapa';
-import { Marca } from './Marca';
 
 export const ESTADOS: Record<EstadoEvento, string> = { programado: 'Programado', abierto: 'Abierto', cerrado: 'Cerrado' };
 
@@ -31,19 +30,19 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
   };
 
   const cerrar = async (evento: Evento) => {
-    setError('');
     setCerrando(true);
     try {
       actualizar(await api.cerrarEvento(evento.id, acceso.token));
+      acceso.avisar(`El registro de ${evento.nombre} quedó cerrado.`);
     } catch (e) {
-      setError(acceso.fallo(e));
+      acceso.avisar(acceso.fallo(e), true);
     } finally {
       setCerrando(false);
       setPorCerrar(undefined);
     }
   };
 
-  if (vista?.tipo === 'qr') return <Afiche evento={vista.evento} marca={marca} alVolver={() => setVista(undefined)} />;
+  if (vista?.tipo === 'qr') return <Afiche evento={vista.evento} marca={marca} acceso={acceso} alVolver={() => setVista(undefined)} />;
   if (vista?.tipo === 'editar') {
     return (
       <Formulario
@@ -52,7 +51,7 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
         marca={marca}
         acceso={acceso}
         alCancelar={() => setVista(undefined)}
-        alGuardar={(evento) => { actualizar(evento); setVista({ tipo: 'qr', evento }); }}
+        alGuardar={(evento) => { actualizar(evento); acceso.avisar(`Guardaste el evento ${evento.nombre}.`); setVista({ tipo: 'qr', evento }); }}
       />
     );
   }
@@ -290,40 +289,24 @@ function textoAfiche(ubicacion: boolean, foto: boolean) {
   return pasos.length ? `${pasos.join(', ')} y ${ultimo}` : `${ultimo} y llena tus datos`;
 }
 
-function Afiche({ evento, marca, alVolver }: { evento: Evento; marca: Configuracion; alVolver: () => void }) {
-  const [qr, setQr] = useState('');
-  const [copiado, setCopiado] = useState('');
-  const enlace = `${window.location.origin}${window.location.pathname}#/e/${evento.codigo}`;
-
-  useEffect(() => {
-    void QRCode.toDataURL(enlace, { width: 900, margin: 2, errorCorrectionLevel: 'Q' }).then(setQr);
-  }, [enlace]);
-
-  const copiar = () => navigator.clipboard.writeText(enlace).then(() => setCopiado('Enlace copiado.'), () => setCopiado(enlace));
-
+function Afiche({ evento, marca, acceso, alVolver }: { evento: Evento; marca: Configuracion; acceso: Acceso; alVolver: () => void }) {
   return (
-    <main>
-      <div className="titulo no-imprimir">
-        <h1>QR del evento</h1>
-        <div className="fila">
-          <button className="boton" onClick={() => window.print()}><MdPrint />Imprimir afiche</button>
-          {qr && <a className="boton-claro" href={qr} download={`qr-${evento.codigo}.png`}><MdDownload />Descargar QR</a>}
-          <button className="boton-claro" onClick={copiar}><MdContentCopy />Copiar enlace</button>
-          <button className="boton-claro" onClick={alVolver}><MdArrowBack />Volver</button>
-        </div>
-      </div>
-      <p role="status" className="aviso no-imprimir">{copiado}</p>
-      <article className="afiche">
-        <Marca marca={marca} />
-        <h2>Registra tu asistencia</h2>
-        <p>{textoAfiche(marca.usarUbicacion && evento.pideUbicacion, marca.usarFoto && evento.pideFoto)}</p>
-        {qr && <img src={qr} alt={`Código QR para registrarse en ${evento.nombre}`} />}
-        <strong>{evento.nombre}</strong>
-        <p>{fechaLarga(evento.inicia)} a {hora(evento.termina)}<br />{evento.lugar}</p>
-        {(evento.modoRegistro || marca.modoRegistro) === 'mesa'
-          ? <p>El registro se hace en la mesa de entrada, con tu número de documento.</p>
-          : marca.maximoPorCelular !== 1 && <p>¿No tienes celular? Otra persona puede registrarte desde el suyo.</p>}
-      </article>
-    </main>
+    <AficheQr
+      titulo="QR del evento"
+      enlace={`${SITIO}#/e/${evento.codigo}`}
+      archivo={`qr-${evento.codigo}`}
+      descripcion={`Código QR para registrarse en ${evento.nombre}`}
+      marca={marca}
+      acceso={acceso}
+      invitacion="Registra tu asistencia"
+      pasos={textoAfiche(marca.usarUbicacion && evento.pideUbicacion, marca.usarFoto && evento.pideFoto)}
+      alVolver={alVolver}
+    >
+      <strong>{evento.nombre}</strong>
+      <p>{fechaLarga(evento.inicia)} a {hora(evento.termina)}<br />{evento.lugar}</p>
+      {(evento.modoRegistro || marca.modoRegistro) === 'mesa'
+        ? <p>El registro se hace en la mesa de entrada, con tu número de documento.</p>
+        : marca.maximoPorCelular !== 1 && <p>¿No tienes celular? Otra persona puede registrarte desde el suyo.</p>}
+    </AficheQr>
   );
 }

@@ -35,10 +35,8 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
   const [datos, setDatos] = useState(inicial);
   const [varios, setVarios] = useState(inicial.maximoPorCelular !== 1);
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; error?: boolean }>();
 
   const cambiar = (cambio: Partial<Datos>) => {
-    setAviso(undefined);
     setDatos((actual) => ({ ...actual, ...cambio }));
   };
 
@@ -49,21 +47,20 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
     try {
       cambiar({ logo: await prepararLogo(archivo) });
     } catch (error) {
-      setAviso({ texto: (error as Error).message, error: true });
+      acceso.avisar((error as Error).message, true);
     }
   };
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setGuardando(true);
-    setAviso(undefined);
     try {
       const guardada = await api.guardarConfiguracion(datos, acceso.token);
       setDatos(guardada);
       alGuardar(guardada);
-      setAviso({ texto: 'Cambios guardados.' });
+      acceso.avisar('Cambios guardados.');
     } catch (error) {
-      setAviso({ texto: acceso.fallo(error), error: true });
+      acceso.avisar(acceso.fallo(error), true);
     } finally {
       setGuardando(false);
     }
@@ -79,7 +76,6 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
           </div>
           <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
         </div>
-        <p role="status" className={aviso?.error ? 'aviso error' : 'aviso'}>{aviso?.texto}</p>
 
         <div className="columnas">
           <div className="secciones">
@@ -95,6 +91,11 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
               <label>Correo para solicitudes de datos
                 <input type="email" required maxLength={120} value={datos.correoDatos} onChange={(e) => cambiar({ correoDatos: e.target.value })} />
               </label>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.mostrarContacto} onChange={(e) => cambiar({ mostrarContacto: e.target.checked })} />
+                <span><strong>Mostrar el mensaje final</strong><small>«Para consultar, corregir o eliminar tus datos escribe a…», al terminar el formulario de registro.</small></span>
+              </label>
+              {!datos.mostrarContacto && <p className="aviso-ojo">Las personas ya no verán a qué correo escribir. Si lo ocultas, incluye ese correo en los textos de autorización, porque tienen derecho a pedir que se corrijan o borren sus datos.</p>}
               <div className="fila">
                 <div className="muestra-logo">{datos.logo ? <img src={datos.logo} alt="Logo actual" /> : <LogoInicial />}</div>
                 <label className="boton-claro">
@@ -225,6 +226,7 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 {['Nombre y apellidos', 'Número de documento', 'Celular', 'Correo'].map((campo) => <div key={campo}>{campo}<i /></div>)}
                 <div>Ubicación y hora</div>
                 <div className="boton">Continuar</div>
+                {datos.mostrarContacto && <small>Para consultar, corregir o eliminar tus datos escribe a {datos.correoDatos}.</small>}
               </div>
             </div>
           </section>

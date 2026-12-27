@@ -52,6 +52,18 @@ export function equipoId() {
 export const esTemporal = (error: unknown) =>
   error instanceof ErrorApi && ['sin_red', 'ocupado', 'interno'].includes(error.codigo);
 
+/** Repite una solicitud cuando muchas personas se registran a la vez. */
+export async function conReintentos<T>(solicitar: () => Promise<T>): Promise<T> {
+  for (let intento = 1; ; intento++) {
+    try {
+      return await solicitar();
+    } catch (error) {
+      if (!esTemporal(error) || !navigator.onLine || intento === 3) throw error;
+      await new Promise((listo) => setTimeout(listo, intento * 1500 + Math.random() * 1500));
+    }
+  }
+}
+
 export const verPendientes = () => leer<Pendiente[]>(PENDIENTES, []);
 
 function guardarPendientes(pendientes: Pendiente[]) {

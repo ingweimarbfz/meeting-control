@@ -76,8 +76,21 @@ El servidor guarda por lotes y en turnos: quien obtiene el turno escribe lo suyo
 - Al desactivar a un líder pierde el acceso de inmediato y sus listas se conservan. El administrador también puede crear y corregir listas de cualquier líder.
 - Una lista solo se elimina cuando está vacía. Para pasar a una persona a otra lista, edítala.
 - Al corregir el lugar de una lista cambia el de sus personas, salvo el de quienes tenían otro.
-- Un líder no repite un documento entre sus listas, pero sí puede estar en las de varios líderes. **Dashboard de líderes** muestra cuántos son.
+- Un líder no repite un documento entre sus listas, pero sí puede estar en las de varios líderes, como se explica abajo.
 - En **Configuración** se definen los sectores y el texto de autorización de estas personas, que debe decir para qué se usarán sus datos.
+
+### Registro por QR en una lista
+
+Cada lista tiene su propio QR y enlace (`#/l/CÓDIGO`). Cualquier persona se registra sola con él, o el líder la agrega a mano: funcionan las dos formas a la vez.
+
+- El QR recibe registros hasta la fecha de cierre de la lista. Al cambiarla se cierra o se vuelve a abrir, y el QR impreso sigue siendo el mismo.
+- Sin fecha, el QR está cerrado. Así quedan las listas creadas antes de esta opción, que reciben su código al ejecutar `instalar`.
+- Quien se registra solo ve el nombre de la lista, el del líder y el lugar. Acepta la autorización de los listados.
+- Necesita internet: a diferencia de los eventos, no guarda registros pendientes en el celular.
+
+### Personas en listas de varios líderes
+
+El servidor compara las listas por número de documento. El administrador ve en **Dashboard de líderes** quién se repite, con qué líderes y en qué listas; cada líder ve las suyas y solo el nombre de los otros líderes. La campana avisa de las personas repetidas y de los registros por QR de las últimas 24 horas. Lo leído se recuerda en cada navegador.
 
 Al actualizar desde una versión sin listas, ejecuta `instalar` **antes** de crear la versión nueva: agrega la pestaña `Listas` y reparte a las personas que ya estaban en una lista por cada lugar.
 

@@ -15,6 +15,7 @@ const valida = {
   colorBotones: '#14202B',
   textoAutorizacion: 'Autorizo el registro.',
   textoListados: 'Autorizo el listado.',
+  mostrarContacto: true,
   usarUbicacion: true,
   usarFoto: true,
   modoRegistro: 'abierto',
@@ -138,7 +139,7 @@ const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { event
 
 describe('permisos', () => {
   it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
-    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
+    'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken({ email: 'otra@gmail.com' })))).toBe('sin_permiso');
@@ -419,7 +420,7 @@ describe('líderes', () => {
     crearLider();
     expect(codigoDe(servidor.pedir('listados.ver', {}, rosa()))).toBe('sin_permiso');
     expect(codigoDe(servidor.pedir('panel.ver', {}, rosa()))).toBe('sin_permiso');
-    for (const accion of ['lider.ver', 'lider.perfil', 'lider.panel', 'lider.listados', 'lider.guardarLista', 'lider.eliminarLista', 'lider.guardarPersona', 'lider.eliminarPersona']) {
+    for (const accion of ['lider.ver', 'lider.perfil', 'lider.panel', 'lider.repetidas', 'lider.avisos', 'lider.listados', 'lider.guardarLista', 'lider.eliminarLista', 'lider.guardarPersona', 'lider.eliminarPersona']) {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
       expect(codigoDe(servidor.pedir(accion, {}, crearToken()))).toBe('sin_permiso');
     }
@@ -491,7 +492,7 @@ describe('líderes', () => {
     });
     expect(todo.lideres.map((l: { personas: number }) => l.personas)).toEqual([1, 2]);
     const suyo = servidor.pedir('lider.panel', {}, luis).datos;
-    expect(suyo).toMatchObject({ registros: 2, repetidas: 0, sectores: { Transporte: 2 } });
+    expect(suyo).toMatchObject({ registros: 2, repetidas: 1, sectores: { Transporte: 2 } });
     expect(suyo.lideres).toHaveLength(1);
   });
   it('un líder tiene varias listas, con el nombre del lugar si no escribe otro, y pasa personas entre ellas', () => {
@@ -733,5 +734,116 @@ describe('ubicación y fotografía', () => {
     expect(agregar().ok).toBe(true);
     agregar({ documento: '2222', foto: FOTO });
     expect(listar(id).map((a: { conFoto: boolean }) => a.conFoto)).toEqual([false, true]);
+  });
+});
+
+describe('registro en listas por QR y personas repetidas', () => {
+  const LUGAR = { departamento: 'Antioquia', ciudad: 'Rionegro', zonaTipo: 'Vereda', zonaNombre: 'La Mosca' };
+  const token = (correo: string) => crearToken({ email: `${correo}@gmail.com` });
+  const crearLider = (correo: string, nombre: string) => servidor.pedir('lideres.guardar', {
+    nombre, correo: `${correo}@gmail.com`, documento: '90001', celular: '3001112233', sector: 'Salud', ...LUGAR,
+  }, crearToken()).datos;
+  const crearLista = (correo: string, cambios = {}) => servidor.pedir('lider.guardarLista', {
+    nombre: '', ...LUGAR, cierra: new Date(Date.now() + HORA).toISOString(), ...cambios,
+  }, token(correo)).datos;
+  const inscribir = (codigo: string, cambios = {}) => servidor.pedir('lista.registrar', {
+    id: randomUUID(), codigo, nombre: 'Ana Torres', documento: '1.020', celular: '3009998877', correo: '', sexo: 'Mujer', direccion: '', ...LUGAR,
+    mayorDeEdad: true, autoriza: true, autorizacionVersion: 1, ...cambios,
+  });
+  beforeEach(() => { crearLider('rosa', 'Rosa Díaz'); crearLider('luis', 'Luis Mora'); });
+
+  it('cualquiera se registra con el código, sin ver nada de los demás', () => {
+    const lista = crearLista('rosa');
+    const publica = servidor.pedir('lista.ver', { codigo: ` ${lista.codigo.toLowerCase()}` }).datos;
+    expect(publica).toEqual({ codigo: lista.codigo, nombre: 'Vereda La Mosca', lider: 'Rosa Díaz', ...LUGAR, cierra: lista.cierra, abierta: true });
+    expect(Object.keys(inscribir(lista.codigo).datos)).toEqual(['hora']);
+    const [persona] = servidor.pedir('lider.listados', {}, token('rosa')).datos.personas;
+    expect(persona).toMatchObject({ nombre: 'Ana Torres', documento: '1020', listaId: lista.id, porQr: true, tambienEn: [] });
+    expect(codigoDe(inscribir('NADA22'))).toBe('lista_no_existe');
+    expect(codigoDe(servidor.pedir('lista.ver', { codigo: '' }))).toBe('lista_no_existe');
+  });
+  it('un reintento no duplica, y el mismo documento no entra dos veces con el mismo líder', () => {
+    const { codigo } = crearLista('rosa');
+    const otra = crearLista('rosa', { nombre: 'Otra' });
+    const id = randomUUID();
+    expect(inscribir(codigo, { id }).ok && inscribir(codigo, { id }).ok).toBe(true);
+    expect(codigoDe(inscribir(otra.codigo))).toBe('ya_registrado');
+    expect(servidor.pedir('lider.listados', {}, token('rosa')).datos.personas).toHaveLength(1);
+  });
+  it.each([
+    ['sin autorización', { autoriza: false }], ['menor de edad', { mayorDeEdad: false }], ['sin ciudad', { ciudad: '' }], ['sin identificador', { id: 'x' }],
+  ])('no registra a una persona %s', (_caso, cambios) => {
+    expect(codigoDe(inscribir(crearLista('rosa').codigo, cambios))).toBe('datos_invalidos');
+  });
+  it('al cerrar y volver a abrir la lista, el código es el mismo', () => {
+    const lista = crearLista('rosa');
+    const cambiar = (cierra: string) => crearLista('rosa', { ...lista, cierra });
+    expect(cambiar(new Date(Date.now() - 1000).toISOString()).codigo).toBe(lista.codigo);
+    expect(codigoDe(inscribir(lista.codigo))).toBe('lista_cerrada');
+    expect(cambiar('').cierra).toBe('');
+    expect(servidor.pedir('lista.ver', { codigo: lista.codigo }).datos.abierta).toBe(false);
+    expect(cambiar(new Date(Date.now() + HORA).toISOString()).codigo).toBe(lista.codigo);
+    expect(inscribir(lista.codigo).ok).toBe(true);
+    expect(servidor.pedir('lider.guardarLista', { ...lista, cierra: 'mañana' }, token('rosa')).error.codigo).toBe('datos_invalidos');
+    // Una web anterior no envía la fecha.
+    expect(Date.parse(crearLista('rosa', { ...lista, cierra: undefined }).cierra)).toBeGreaterThan(Date.now());
+  });
+  it('la lista de un líder inactivo no recibe registros', () => {
+    const { codigo } = crearLista('rosa');
+    const [, lider] = servidor.pedir('lideres.listar', {}, crearToken()).datos;
+    servidor.pedir('lideres.guardar', { ...lider, activo: false }, crearToken());
+    expect(codigoDe(inscribir(codigo))).toBe('lista_cerrada');
+  });
+  it('instalar da un código a las listas que no tenían', () => {
+    crearLista('rosa');
+    crearLista('luis');
+    const listas = servidor.hojas.get('Listas')!;
+    listas.filas = listas.filas.map((fila) => fila.slice(0, 8));
+    servidor.instalar();
+    const codigos = () => servidor.pedir('listados.ver', {}, crearToken()).datos.listas.map((l: { codigo: string }) => l.codigo);
+    const antes = codigos();
+    expect(new Set(antes).size).toBe(2);
+    expect(antes[0]).toMatch(/^[A-Z2-9]{6}$/);
+    servidor.instalar();
+    expect(codigos()).toEqual(antes);
+  });
+  it('cruza por documento las listas de varios líderes, y cada líder solo ve el nombre de los otros', () => {
+    const rosa = crearLista('rosa');
+    const luis = crearLista('luis', { nombre: 'Jóvenes' });
+    inscribir(rosa.codigo);
+    inscribir(rosa.codigo, { documento: '3030', nombre: 'Solo Rosa' });
+    inscribir(luis.codigo, { documento: '1020', nombre: 'Ana Torres Gil', celular: '3110000000' });
+    const todo = servidor.pedir('lideres.repetidas', {}, crearToken()).datos;
+    expect(todo).toHaveLength(1);
+    expect(todo[0]).toMatchObject({ documento: '1020', apariciones: [{ lider: 'Rosa Díaz', lista: 'Vereda La Mosca' }, { lider: 'Luis Mora', lista: 'Jóvenes', celular: '3110000000' }] });
+    const [suya] = servidor.pedir('lider.repetidas', {}, token('luis')).datos;
+    expect(suya.nombre).toBe('Ana Torres Gil');
+    expect(Object.keys(suya.apariciones[0])).toEqual(['liderId', 'lider']);
+    expect(JSON.stringify(suya)).not.toContain('3009998877');
+    expect(servidor.pedir('lider.panel', {}, token('rosa')).datos.repetidas).toBe(1);
+    const personas = servidor.pedir('lider.listados', {}, token('rosa')).datos.personas;
+    expect(personas.map((p: { tambienEn: string[] }) => p.tambienEn)).toEqual([[], ['Luis Mora']]);
+  });
+  it('avisa al administrador y a los líderes, y el aviso cambia si aparece otro líder', () => {
+    crearLider('sara', 'Sara Paz');
+    const listas = ['rosa', 'luis', 'sara'].map((correo) => crearLista(correo));
+    const avisos = (accion: string, quien?: string) => servidor.pedir(accion, {}, quien ? token(quien) : crearToken()).datos.avisos;
+    const repetidas = (lista: { tipo: string }[]) => lista.filter((a) => a.tipo === 'repetida');
+    inscribir(listas[0].codigo);
+    expect(avisos('avisos.ver')).toMatchObject([{ tipo: 'nueva', titulo: 'Ana Torres se registró por QR' }]);
+    inscribir(listas[1].codigo);
+    expect(repetidas(avisos('avisos.ver'))).toMatchObject([{ id: 'repetida-1020-2', titulo: 'Ana Torres está con 2 líderes', mensaje: 'Doc. 1020: Rosa Díaz, Luis Mora' }]);
+    expect(repetidas(avisos('lider.avisos', 'rosa'))).toMatchObject([{ titulo: 'Ana Torres también está con otro líder', mensaje: 'Doc. 1020: Luis Mora' }]);
+    expect(avisos('lider.avisos', 'sara')).toEqual([]);
+    inscribir(listas[2].codigo);
+    expect(repetidas(avisos('avisos.ver'))[0]).toMatchObject({ id: 'repetida-1020-3' });
+  });
+  it('al agregar a mano a alguien que ya tiene otro líder, la respuesta lo dice', () => {
+    inscribir(crearLista('rosa').codigo);
+    const { id } = crearLista('luis');
+    const { datos } = servidor.pedir('lider.guardarPersona', {
+      listaId: id, nombre: 'Ana Torres', documento: '1020', celular: '', correo: '', sexo: 'Mujer', direccion: '', ...LUGAR, mayorDeEdad: true, autoriza: true, autorizacionVersion: 1,
+    }, token('luis'));
+    expect(datos).toMatchObject({ porQr: false, tambienEn: ['Rosa Díaz'] });
   });
 });

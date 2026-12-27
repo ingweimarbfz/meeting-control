@@ -128,7 +128,7 @@ function validarTerritorio(datos, completo) {
   return lugar;
 }
 
-function personaParaPanel(fila, lider) {
+function personaParaPanel(fila, lider, tambienEn) {
   return {
     id: fila.id,
     liderId: fila.lider_id,
@@ -146,6 +146,8 @@ function personaParaPanel(fila, lider) {
     zonaTipo: fila.zona_tipo,
     zonaNombre: fila.zona_nombre,
     creadoEn: fila.creado_en,
+    porQr: fila.origen === 'qr',
+    tambienEn: tambienEn || [],
   };
 }
 
@@ -176,7 +178,10 @@ function guardarPersona(datos, lider) {
       persona = Object.assign(campos, { id: Utilities.getUuid(), lider_id: liderId, autorizado_en: ahora, creado_en: ahora });
       agregarFila('Personas', persona);
     }
-    return personaParaPanel(persona, lider || leerFilas('Lideres').find((fila) => fila.id === liderId));
+    const lideres = {};
+    leerFilas('Lideres').forEach((fila) => { lideres[fila.id] = fila; });
+    const mismas = personas.filter((fila) => String(fila.documento) === campos.documento);
+    return personaParaPanel(persona, lideres[liderId], otrosLideres(persona, mismas, lideres));
   });
 }
 
@@ -198,15 +203,16 @@ function buscarPersona(personas, id, lider) {
 /** Resumen de todos los listados o, con `lider`, solo del suyo. */
 function verPanelLideres(lider) {
   const lideres = leerFilas('Lideres').filter((fila) => !lider || fila.id === lider.id);
-  const personas = leerFilas('Personas').filter((fila) => !lider || fila.lider_id === lider.id);
+  const todas = leerFilas('Personas');
+  const personas = todas.filter((fila) => !lider || fila.lider_id === lider.id);
+  const listados = contar(todas, (fila) => fila.documento);
   const porLider = contar(personas, (fila) => fila.lider_id);
   const porLista = contar(personas, (fila) => fila.lista_id);
   const nombreDe = {};
   lideres.forEach((fila) => { nombreDe[fila.id] = fila.nombre; });
   const sectorDe = {};
   lideres.forEach((fila) => { sectorDe[fila.id] = fila.sector || 'Sin sector'; });
-  const listados = contar(personas, (fila) => fila.documento);
-  const documentos = Object.keys(listados);
+  const documentos = Object.keys(contar(personas, (fila) => fila.documento));
   const asistentes = new Set(leerFilas('Asistentes').map((fila) => String(fila.documento)));
   const altas = contar(personas, (fila) => new Date(Date.parse(fila.creado_en) - 5 * HORA_MS).toISOString().slice(0, 10));
   return {
@@ -224,7 +230,7 @@ function verPanelLideres(lider) {
       .map((fila) => ({ id: fila.id, nombre: fila.nombre, lider: nombreDe[fila.lider_id], ciudad: fila.ciudad, personas: porLista[fila.id] || 0 })),
     registros: personas.length,
     personas: documentos.length,
-    // Un mismo documento en los listados de varios líderes.
+    // Un mismo documento en los listados de varios líderes; un líder ve cuántas de las suyas están con otros.
     repetidas: documentos.filter((documento) => listados[documento] > 1).length,
     asistieron: documentos.filter((documento) => asistentes.has(documento)).length,
     altas: Object.keys(altas).sort().map((dia) => ({ dia, personas: altas[dia] })),

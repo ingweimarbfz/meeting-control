@@ -22,6 +22,9 @@ export const fechaYHora = (iso: string) => `${fechaCorta(iso)}, ${hora(iso)}`;
 export const aCampo = (iso: string) => new Date(Date.parse(iso) - 5 * 3600000).toISOString().slice(0, 16);
 export const deCampo = (valor: string) => (valor ? `${valor}:00-05:00` : '');
 
+/** El QR de una lista recibe registros hasta su cierre; sin fecha está cerrado. */
+export const listaAbierta = ({ cierra }: { cierra: string }) => Date.now() < Date.parse(cierra);
+
 export function estadoAhora(evento: { inicia: string; termina: string }): EstadoEvento {
   if (Date.now() < Date.parse(evento.inicia)) return 'programado';
   return Date.now() < Date.parse(evento.termina) ? 'abierto' : 'cerrado';

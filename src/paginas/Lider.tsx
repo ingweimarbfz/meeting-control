@@ -21,6 +21,8 @@ export function Lider({ seccion, marca }: { seccion?: string; marca: Configuraci
       seccion={seccion}
       marca={marca}
       entrar={api.verLider}
+      consultarAvisos={(token) => api.verAvisos(true, token)}
+      destinos={{ repetida: '#/lider/resumen/repetidas', nueva: '#/lider/listado' }}
     >
       {(acceso, lider, actual, cambiar) => {
         // Sin sus datos completos no puede agregar personas.

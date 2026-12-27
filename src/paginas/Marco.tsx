@@ -1,16 +1,21 @@
 import { useState, type ReactNode } from 'react';
 import { MdInsights, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
 import type { IconType } from 'react-icons';
-import { ErrorApi, type Configuracion } from '../api';
+import { ErrorApi, type Aviso, type Avisos, type Configuracion } from '../api';
 import { leerIdentidad, olvidarSesionGoogle } from '../google';
 import { Avatar } from './Avatar';
 import { BotonGoogle } from './BotonGoogle';
+import { Campana } from './Campana';
 import { Marca } from './Marca';
+import { useToast } from './Toast';
 
-/** Acceso que recibe cada sección. `fallo` devuelve el mensaje o cierra la sesión si venció. */
+/** Acceso que recibe cada sección. */
 export interface Acceso {
   token: string;
+  /** Devuelve el mensaje o cierra la sesión si venció. */
   fallo: (error: unknown) => string;
+  /** Muestra un toast con el resultado de una acción. */
+  avisar: (texto: string, error?: boolean) => void;
 }
 
 export type Menu = readonly (readonly [string, readonly (readonly [string, string, IconType])[]])[];
@@ -25,17 +30,21 @@ interface Props<Usuario> {
   seccion?: string;
   marca: Configuracion;
   entrar: (token: string) => Promise<Usuario>;
+  consultarAvisos: (token: string) => Promise<Avisos>;
+  destinos: Record<Aviso['tipo'], string>;
   children: (acceso: Acceso, usuario: Usuario, seccion: string, cambiar: (usuario: Usuario) => void) => ReactNode;
 }
 
 const enPantallaAncha = () => window.innerWidth > 1024;
 
 /** Ingreso con Google, menú y barra superior que comparten el administrador y los líderes. */
-export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, children }: Props<Usuario>) {
+export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, consultarAvisos, destinos, children }: Props<Usuario>) {
   // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
   const [sesion, setSesion] = useState<{ token: string; usuario: Usuario; foto: string }>();
   const [aviso, setAviso] = useState('');
   const [abierto, setAbierto] = useState(enPantallaAncha);
+  const [avisar, toast] = useToast();
+  const [cambios, setCambios] = useState(0);
 
   const salir = (mensaje = '') => {
     olvidarSesionGoogle();
@@ -65,6 +74,10 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
         salir('Tu sesión venció. Entra de nuevo para continuar.');
       }
       return (error as Error).message;
+    },
+    avisar: (texto, error) => {
+      avisar(texto, error);
+      if (!error) setCambios((total) => total + 1);
     },
   };
   const secciones = menu.flatMap(([, enlaces]) => enlaces);
@@ -106,11 +119,13 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
             <strong>{nombreSeccion}</strong>
             <small>{new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</small>
           </div>
+          <Campana cuenta={usuario.correo} consultar={() => consultarAvisos(sesion.token)} cambios={cambios} destinos={destinos} />
           <span className="superior-correo">{usuario.correo}</span>
           <Avatar nombre={nombre} foto={foto} />
         </header>
         {children(acceso, usuario, clave, (nuevo) => setSesion({ ...sesion, usuario: nuevo }))}
       </div>
+      {toast}
     </div>
   );
 }
