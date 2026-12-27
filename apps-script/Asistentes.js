@@ -220,24 +220,53 @@ function validarPersona(datos) {
 function listarAsistentes(eventoId) {
   return leerFilas('Asistentes')
     .filter((fila) => fila.evento_id === eventoId)
-    .map((fila) => ({
-      id: fila.id,
-      nombre: fila.nombre,
-      documento: String(fila.documento),
-      celular: String(fila.celular),
-      correo: fila.correo,
-      sexo: fila.sexo,
-      direccion: fila.direccion,
-      distanciaM: fila.distancia_m === '' ? null : Number(fila.distancia_m),
-      ubicacion: fila.ubicacion_estado,
-      hora: fila.sin_conexion === 'si' ? fila.hora_dispositivo : fila.hora_servidor,
-      sinConexion: fila.sin_conexion === 'si',
-      equipoId: fila.equipo_id,
-      registradoPor: fila.registrado_por,
-      conFoto: Boolean(fila.foto_libro),
-      medio: fila.medio || '',
-      medioDetalle: fila.medio_detalle || '',
-    }));
+    .map(asistenteParaPanel);
+}
+
+function asistenteParaPanel(fila) {
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    documento: String(fila.documento),
+    celular: String(fila.celular),
+    correo: fila.correo,
+    sexo: fila.sexo,
+    direccion: fila.direccion,
+    distanciaM: fila.distancia_m === '' ? null : Number(fila.distancia_m),
+    ubicacion: fila.ubicacion_estado,
+    hora: fila.sin_conexion === 'si' ? fila.hora_dispositivo : fila.hora_servidor,
+    sinConexion: fila.sin_conexion === 'si',
+    equipoId: fila.equipo_id,
+    registradoPor: fila.registrado_por,
+    conFoto: Boolean(fila.foto_libro),
+    medio: fila.medio || '',
+    medioDetalle: fila.medio_detalle || '',
+    actualizadoPor: fila.actualizado_por || '',
+    actualizadoEn: fila.actualizado_en || '',
+  };
+}
+
+/** Corrige los datos que dio la persona. La hora, la ubicación, la foto y lo que autorizó no cambian. */
+function editarAsistente(datos, admin) {
+  exigirEdicion('editarAsistentes');
+  const campos = validarPersona(Object.assign({}, datos, { mayorDeEdad: true, autoriza: true }));
+  delete campos.mayor_de_edad;
+  delete campos.autorizacion_version;
+  return conBloqueo(() => {
+    const filas = leerFilas('Asistentes');
+    const actual = filas.find((fila) => fila.id === datos.id);
+    if (!actual) throw errorApi('no_existe', 'Ese registro ya no existe. Recarga la página.');
+    if (filas.some((fila) => fila.evento_id === actual.evento_id && fila.id !== actual.id && String(fila.documento) === campos.documento)) {
+      throw errorApi('ya_registrado', 'Otra persona de este evento ya tiene ese número de documento.');
+    }
+    const evento = leerFilas('Eventos').find((fila) => fila.id === actual.evento_id);
+    const cambioMedio = datos.medio !== undefined && (datos.medio !== actual.medio || datos.medioDetalle !== actual.medio_detalle);
+    // Si el evento ya no lo pregunta, se conserva lo que respondió.
+    if (cambioMedio && evento && evento.pide_medio === 'si') Object.assign(campos, validarMedio(evento, datos, false));
+    const nuevo = Object.assign({}, actual, campos, { actualizado_por: admin.correo, actualizado_en: new Date().toISOString() });
+    reemplazarFila('Asistentes', actual.id, nuevo);
+    return asistenteParaPanel(nuevo);
+  });
 }
 
 function eliminarAsistente(id) {

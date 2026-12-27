@@ -23,6 +23,8 @@ interface Props {
 
 export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
   const propio = Boolean(lider);
+  // Una marca guardada antes de esta opción no la trae: siempre se podía.
+  const puedeEditar = propio || marca.editarPersonas !== false;
   const [listados, setListados] = useState<Listados>();
   const [de, setDe] = useState(lider?.id ?? liderId);
   const [enLista, setEnLista] = useState('');
@@ -179,7 +181,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
                       <td>{propio ? fechaCorta(p.creadoEn) : <>{p.lider}<small>{p.sector}</small></>}</td>
                       {acceso.editar && <td className="acciones">
                         <div>
-                          <button className="boton-icono" title="Editar" aria-label={`Editar a ${p.nombre}`} onClick={() => setEditando(p)}><MdEdit /></button>
+                          {puedeEditar && <button className="boton-icono" title="Editar" aria-label={`Editar a ${p.nombre}`} onClick={() => setEditando(p)}><MdEdit /></button>}
                           <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${p.nombre}`} onClick={() => setPorEliminar({ persona: p })}><MdDelete /></button>
                         </div>
                       </td>}

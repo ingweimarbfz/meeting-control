@@ -13,6 +13,7 @@ const HOJAS = {
     'latitud', 'longitud', 'precision_m', 'distancia_m', 'ubicacion_estado',
     'hora_dispositivo', 'hora_servidor', 'sin_conexion', 'equipo_id', 'registrado_por', 'mayor_de_edad',
     'autorizacion_version', 'autorizado_en', 'foto_libro', 'medio', 'medio_detalle',
+    'actualizado_por', 'actualizado_en',
   ],
   Lideres: [
     'id', 'correo', 'nombre', 'documento', 'celular', 'sector', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre',
@@ -21,7 +22,7 @@ const HOJAS = {
   Personas: [
     'id', 'lider_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
     'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'mayor_de_edad', 'autorizacion_version', 'autorizado_en',
-    'creado_en', 'actualizado_en', 'lista_id', 'origen',
+    'creado_en', 'actualizado_en', 'lista_id', 'origen', 'actualizado_por',
   ],
   Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en', 'codigo', 'cierra'],
   Configuracion: ['clave', 'valor'],

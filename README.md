@@ -59,6 +59,20 @@ En **Configuración** se enciende o se apaga cada una para toda la aplicación, 
 - En **Asistentes**, el ojo de cada fila abre la fotografía con los datos de la persona.
 - Las fotografías se reducen y se guardan en hojas de cálculo aparte, privadas, en el Drive de la misma cuenta (`Asistencia a eventos: fotografías`, 500 por hoja). No las compartas ni las borres. Al eliminar a un asistente se borra también su foto.
 
+### Sesión del panel
+
+Al recargar la página la sesión sigue abierta. Termina al cerrar la pestaña, con «Cerrar sesión» o una hora después de entrar, que es lo que dura el permiso de Google.
+
+### Corregir datos personales
+
+En **Configuración**, «Edición de datos personales» tiene un permiso para los asistentes, que empieza apagado, y otro para las personas de las listas. Encendidos, edita quien tenga «Ver y editar» en Asistentes o en Listados.
+
+- De un asistente se corrige lo que escribió. La hora, la ubicación, la fotografía y la autorización que aceptó no cambian.
+- La hoja guarda quién hizo el último cambio y cuándo. En un asistente también se ve en su ficha.
+- Un líder siempre puede corregir sus propias listas.
+
+Al actualizar desde una versión sin esta opción, ejecuta `instalar` **antes** de crear la versión nueva.
+
 ### Medios de convocatoria
 
 Al crear o editar un evento se activa **¿Cómo se enteró de la convocatoria?** Quien se registra elige una opción; si elige «Un líder» debe escribir su nombre, y en «Otro» puede escribir cuál.

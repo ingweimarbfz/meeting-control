@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { MdBadge, MdBusiness, MdDescription, MdHowToReg, MdPalette, MdPhotoCamera, MdUpload } from 'react-icons/md';
+import { MdBadge, MdBusiness, MdDescription, MdEdit, MdHowToReg, MdPalette, MdPhotoCamera, MdUpload } from 'react-icons/md';
 import { api, type Configuracion as DatosMarca, type ConfiguracionCompleta as Datos } from '../api';
 import { prepararLogo } from '../logo';
 import { variablesDeMarca } from '../marca';
@@ -134,6 +134,19 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <textarea rows={3} maxLength={2000} value={datos.mediosConvocatoria} onChange={(e) => cambiar({ mediosConvocatoria: e.target.value })} />
                 <small>Sepáralas con comas. Al final siempre están «Un líder», que pide su nombre, y «Otro». La pregunta se activa en cada evento.</small>
               </label>
+            </section>
+
+            <section>
+              <h2><MdEdit />Edición de datos personales</h2>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.editarAsistentes} onChange={(e) => cambiar({ editarAsistentes: e.target.checked })} />
+                <span><strong>Editar datos de los asistentes</strong><small>Nombre, documento, sexo, celular, correo, dirección y cómo se enteró. La hora, la ubicación y la fotografía no se pueden cambiar.</small></span>
+              </label>
+              <label className="interruptor">
+                <input type="checkbox" role="switch" checked={datos.editarPersonas} onChange={(e) => cambiar({ editarPersonas: e.target.checked })} />
+                <span><strong>Editar datos de las personas de las listas</strong><small>Para corregir desde Listados a las personas de cualquier líder.</small></span>
+              </label>
+              <p className="nota">Podrán editar los administradores y los usuarios con «Ver y editar» en Asistentes o en Listados. Cada cambio guarda quién lo hizo y cuándo. Un líder siempre puede corregir sus propias listas.</p>
             </section>
 
             <section>

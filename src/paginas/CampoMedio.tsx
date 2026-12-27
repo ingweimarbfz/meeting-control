@@ -1,9 +1,11 @@
-import type { RespuestaMedio } from '../api';
+import type { Configuracion, RespuestaMedio } from '../api';
 
 export const MEDIO_VACIO: RespuestaMedio = { medio: '', medioDetalle: '' };
 // Son las mismas opciones fijas de Convocatoria.js.
 const LIDER = 'Un líder';
 const OTRO = 'Otro';
+
+export const mediosDe = (marca: Configuracion) => [...marca.mediosConvocatoria.split(', ').filter(Boolean), LIDER, OTRO];
 
 export const describirMedio = ({ medio, medioDetalle }: RespuestaMedio) => [medio, medioDetalle].filter(Boolean).join(': ');
 

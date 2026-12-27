@@ -27,12 +27,16 @@ const CONFIGURACION_INICIAL = {
   // Registros que puede hacer un mismo celular en cada evento. 0 es sin límite.
   maximoPorCelular: 0,
   correosMesa: '',
+  // Si desde el panel se pueden corregir los datos de asistentes y los de las listas de los líderes.
+  // Un líder siempre puede corregir sus propias listas.
+  editarAsistentes: false,
+  editarPersonas: true,
   // Sectores que puede elegir un líder. Vacío: cada líder escribe el suyo.
   sectores: '',
 };
 const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
 // Cambia el número al agregar claves: la versión publicada antes pudo dejar una copia sin ellas.
-const CACHE_CONFIGURACION = 'configuracion_4';
+const CACHE_CONFIGURACION = 'configuracion_5';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
@@ -95,6 +99,8 @@ function validarConfiguracion(datos) {
     mostrarContacto: datos.mostrarContacto !== false,
     usarUbicacion: datos.usarUbicacion !== false,
     usarFoto: datos.usarFoto !== false,
+    editarAsistentes: datos.editarAsistentes === true,
+    editarPersonas: datos.editarPersonas !== false,
     modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',
     maximoPorCelular: Number(datos.maximoPorCelular),
     correosMesa: texto('correosMesa', 1000).toLowerCase().split(/[\s,;]+/).filter(Boolean).join(', '),
@@ -127,6 +133,11 @@ function validarConfiguracion(datos) {
     throw invalida('El logo debe ser una imagen PNG, JPG o WebP más liviana.');
   }
   return configuracion;
+}
+
+/** Se suma al permiso del módulo: ni un administrador corrige datos si está apagado. */
+function exigirEdicion(clave) {
+  if (!configuracionVigente()[clave]) throw errorApi('sin_permiso', 'La edición de estos datos está apagada. Se enciende en Configuración.');
 }
 
 function listaDeSectores(configuracion) {
