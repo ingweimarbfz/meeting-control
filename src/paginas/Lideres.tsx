@@ -11,7 +11,7 @@ import type { Acceso } from './Marco';
 
 const VACIO = { nombre: '', correo: '', documento: '', celular: '', sector: '', activo: true, ...TERRITORIO_VACIO };
 
-export function Lideres({ acceso }: { acceso: Acceso }) {
+export function Lideres({ acceso, verListados }: { acceso: Acceso; verListados: boolean }) {
   const [lideres, setLideres] = useState<Lider[]>();
   const [sectores, setSectores] = useState<string[]>([]);
   const [busqueda, setBusqueda] = useState('');
@@ -23,7 +23,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
   useEffect(() => {
     const fallo = (e: unknown) => setError(acceso.fallo(e));
     api.listarLideres(acceso.token).then(setLideres, fallo);
-    api.verConfiguracionCompleta(acceso.token).then((c) => setSectores(c.sectores.split(', ').filter(Boolean)), fallo);
+    api.listarSectores(acceso.token).then(setSectores, fallo);
   }, []);
 
   const enlace = `${SITIO}#/lider`;
@@ -57,7 +57,7 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
           >
             <MdContentCopy />Copiar enlace de ingreso
           </button>
-          <button className="boton" onClick={() => setEditando('nuevo')}><MdPersonAdd />Nuevo líder</button>
+          {acceso.editar && <button className="boton" onClick={() => setEditando('nuevo')}><MdPersonAdd />Nuevo líder</button>}
         </div>
       </div>
       <p role="alert" className="aviso error">{error}</p>
@@ -86,10 +86,10 @@ export function Lideres({ acceso }: { acceso: Acceso }) {
                       <td><strong>{l.personas}</strong><small>{l.listas === 1 ? 'en 1 lista' : `en ${l.listas} listas`}</small></td>
                       <td className="acciones">
                         <div>
-                          <a className="boton-icono" title="Ver sus listas" aria-label={`Ver las listas de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>
-                          <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviarInvitacion(acceso, l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>
-                          <button className="boton-icono" title="Editar" aria-label={`Editar a ${l.nombre}`} onClick={() => setEditando(l)}><MdEdit /></button>
-                          {l.personas === 0 && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${l.nombre}`} onClick={() => setPorEliminar(l)}><MdDelete /></button>}
+                          {verListados && <a className="boton-icono" title="Ver sus listas" aria-label={`Ver las listas de ${l.nombre}`} href={`#/admin/listados/${l.id}`}><MdContacts /></a>}
+                          {acceso.editar && <button className="boton-icono" title="Enviar correo de ingreso" aria-label={`Enviar correo de ingreso a ${l.nombre}`} disabled={!l.activo} onClick={() => enviarInvitacion(acceso, l.nombre, () => api.invitarLider(l.id, acceso.token))}><MdMailOutline /></button>}
+                          {acceso.editar && <button className="boton-icono" title="Editar" aria-label={`Editar a ${l.nombre}`} onClick={() => setEditando(l)}><MdEdit /></button>}
+                          {acceso.editar && l.personas === 0 && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${l.nombre}`} onClick={() => setPorEliminar(l)}><MdDelete /></button>}
                         </div>
                       </td>
                     </tr>

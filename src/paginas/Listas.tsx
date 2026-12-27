@@ -14,6 +14,7 @@ interface Props {
   /** Personas de todas estas listas. */
   total: number;
   elegida: string;
+  editar: boolean;
   alElegir: (id: string) => void;
   alCrear: () => void;
   alVerQr: (lista: Lista) => void;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 /** Tarjetas para elegir una lista. Editar y eliminar aparecen en la elegida. */
-export function TarjetasDeListas({ listas, total, elegida, alElegir, alCrear, alVerQr, alEditar, alEliminar }: Props) {
+export function TarjetasDeListas({ listas, total, elegida, editar, alElegir, alCrear, alVerQr, alEditar, alEliminar }: Props) {
   return (
     <div className="listas" role="group" aria-label="Listas">
       <div className="lista">
@@ -43,14 +44,14 @@ export function TarjetasDeListas({ listas, total, elegida, alElegir, alCrear, al
             {lista.id === elegida && (
               <div>
                 <button className="boton-icono" title="QR para registrarse" aria-label={`QR de la lista ${lista.nombre}`} onClick={() => alVerQr(lista)}><MdQrCode /></button>
-                <button className="boton-icono" title="Editar lista" aria-label={`Editar la lista ${lista.nombre}`} onClick={() => alEditar(lista)}><MdEdit /></button>
-                {lista.personas === 0 && <button className="boton-icono peligro" title="Eliminar lista" aria-label={`Eliminar la lista ${lista.nombre}`} onClick={() => alEliminar(lista)}><MdDelete /></button>}
+                {editar && <button className="boton-icono" title="Editar lista" aria-label={`Editar la lista ${lista.nombre}`} onClick={() => alEditar(lista)}><MdEdit /></button>}
+                {editar && lista.personas === 0 && <button className="boton-icono peligro" title="Eliminar lista" aria-label={`Eliminar la lista ${lista.nombre}`} onClick={() => alEliminar(lista)}><MdDelete /></button>}
               </div>
             )}
           </div>
         );
       })}
-      <button className="lista-nueva" onClick={alCrear}><MdAdd />Nueva lista</button>
+      {editar && <button className="lista-nueva" onClick={alCrear}><MdAdd />Nueva lista</button>}
     </div>
   );
 }

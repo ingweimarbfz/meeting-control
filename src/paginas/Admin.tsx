@@ -1,21 +1,43 @@
-import { MdAdminPanelSettings, MdBadge, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdSettings } from 'react-icons/md';
-import { api, type Configuracion as DatosMarca } from '../api';
-import { Administradores } from './Administradores';
+import { MdAdminPanelSettings, MdBadge, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings } from 'react-icons/md';
+import { api, type Administrador, type Configuracion as DatosMarca } from '../api';
 import { Asistentes } from './Asistentes';
 import { Configuracion } from './Configuracion';
 import { Dashboard } from './Dashboard';
 import { Eventos } from './Eventos';
 import { Lideres } from './Lideres';
-import { Marco } from './Marco';
+import { Marco, type Menu } from './Marco';
 import { PanelLideres } from './PanelLideres';
+import { PerfilDeLider } from './PerfilDeLider';
 import { Personas } from './Personas';
+import { Usuarios } from './Usuarios';
 
-const MENU = [
+// La clave de cada módulo es la misma de MODULOS, en apps-script/Permisos.js.
+export const MODULOS = [
   ['General', [['dashboard', 'Dashboard', MdDashboard]]],
   ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups]]],
   ['Líderes', [['resumen-lideres', 'Dashboard de líderes', MdInsights], ['lideres', 'Líderes', MdBadge], ['listados', 'Listados', MdContacts]]],
-  ['Sistema', [['administradores', 'Administradores', MdAdminPanelSettings], ['configuracion', 'Configuración', MdSettings]]],
-] as const;
+  ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
+] as const satisfies Menu;
+const DE_LIDER = ['Mi equipo', [['mis-listas', 'Mis listas', MdPlaylistAdd], ['mi-resumen', 'Mi dashboard', MdInsights], ['mis-datos', 'Mis datos', MdPerson]]] as const;
+const DE_USUARIOS = ['usuarios', 'Usuarios y permisos', MdAdminPanelSettings] as const;
+
+function menuDe({ permisos, total, lider }: Administrador): Menu {
+  const grupos: Menu[number][] = MODULOS.map(([grupo, enlaces]) =>
+    [grupo, [...(grupo === 'Sistema' && total ? [DE_USUARIOS] : []), ...enlaces.filter(([clave]) => permisos[clave])]]);
+  if (lider) grupos.splice(3, 0, DE_LIDER);
+  return grupos.filter(([, enlaces]) => enlaces.length);
+}
+
+/** Los avisos de todos los líderes, o solo los de sus listas si no tiene ese módulo. */
+function avisosDe({ permisos, lider }: Administrador) {
+  if (permisos['resumen-lideres']) {
+    return {
+      consultar: (token: string) => api.verAvisos(false, token),
+      destinos: { repetida: '#/admin/resumen-lideres/repetidas', nueva: permisos.listados ? '#/admin/listados' : '#/admin/resumen-lideres' },
+    };
+  }
+  return lider ? { consultar: (token: string) => api.verAvisos(true, token), destinos: { repetida: '#/admin/mi-resumen/repetidas', nueva: '#/admin/mis-listas' } } : undefined;
+}
 
 interface Props {
   seccion?: string;
@@ -26,30 +48,39 @@ interface Props {
 
 export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
   return (
-    <Marco
+    <Marco<Administrador>
       base="admin"
-      rol="Administrador"
+      rol={({ total }) => (total ? 'Administrador' : 'Usuario del panel')}
       titulo="Panel de administración"
-      texto="Entra con la cuenta de Google autorizada como administrador."
-      menu={MENU}
+      texto="Entra con la cuenta de Google autorizada para el panel."
+      menu={menuDe}
       seccion={seccion}
       marca={marca}
       entrar={api.verSesion}
-      consultarAvisos={(token) => api.verAvisos(false, token)}
-      destinos={{ repetida: '#/admin/resumen-lideres/repetidas', nueva: '#/admin/listados' }}
+      avisos={avisosDe}
     >
-      {(acceso, admin, actual) => (
-        <>
-          {actual === 'dashboard' && <Dashboard acceso={acceso} />}
-          {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} />}
-          {actual === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
-          {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
-          {actual === 'lideres' && <Lideres acceso={acceso} />}
-          {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
-          {actual === 'administradores' && <Administradores acceso={acceso} propio={admin.correo} />}
-          {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
-        </>
-      )}
+      {(comun, usuario, actual, cambiar) => {
+        const { lider, permisos } = usuario;
+        if (['mis-listas', 'mi-resumen', 'mis-datos'].includes(actual) && lider) {
+          if (!lider.completo || actual === 'mis-datos') return <PerfilDeLider acceso={comun} lider={lider} alGuardar={(nuevo) => cambiar({ ...usuario, lider: nuevo })} />;
+          return actual === 'mi-resumen' ? <PanelLideres acceso={comun} propio /> : <Personas key="mias" acceso={comun} marca={marca} lider={lider} />;
+        }
+        if (actual === 'usuarios') {
+          return <Usuarios acceso={comun} propio={usuario} alCambiarPropio={() => { api.verSesion(comun.token).then(cambiar, (e) => comun.avisar(comun.fallo(e), true)); }} />;
+        }
+        const acceso = { ...comun, editar: permisos[actual] === 'editar' };
+        return (
+          <>
+            {actual === 'dashboard' && <Dashboard acceso={acceso} />}
+            {actual === 'eventos' && <Eventos acceso={acceso} marca={marca} verAsistentes={Boolean(permisos.asistentes)} />}
+            {actual === 'asistentes' && <Asistentes key={id} acceso={acceso} eventoId={id} marca={marca} />}
+            {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
+            {actual === 'lideres' && <Lideres acceso={acceso} verListados={Boolean(permisos.listados)} />}
+            {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
+            {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
+          </>
+        );
+      }}
     </Marco>
   );
 }

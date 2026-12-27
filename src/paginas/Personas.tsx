@@ -135,7 +135,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
                   <option value="">Todos</option>
                   {listados.lideres.map(({ id, nombre }) => <option key={id} value={id}>{nombre}</option>)}
                 </select>
-                {!de && <small>Elige un líder para ver o crear sus listas.</small>}
+                {!de && <small>Elige un líder para ver sus listas y sus QR.</small>}
               </label>
             </div>
           )}
@@ -144,6 +144,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
               listas={delLider}
               total={listados.personas.filter((p) => p.liderId === de).length}
               elegida={enLista}
+              editar={acceso.editar}
               alElegir={setEnLista}
               alCrear={() => setEditandoLista('nueva')}
               alVerQr={(lista) => setVerQr(lista.id)}
@@ -167,7 +168,7 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
             {!visibles.length && <p className="vacio">{busqueda || ciudad ? 'Ninguna persona coincide con la búsqueda.' : 'Todavía no hay personas aquí.'}</p>}
             {visibles.length > 0 && (
               <table>
-                <thead><tr><th>Persona</th><th>Contacto</th><th>Territorio</th><th>Lista</th>{propio ? <th>Agregada</th> : <th>Líder</th>}<th className="acciones">Acciones</th></tr></thead>
+                <thead><tr><th>Persona</th><th>Contacto</th><th>Territorio</th><th>Lista</th>{propio ? <th>Agregada</th> : <th>Líder</th>}{acceso.editar && <th className="acciones">Acciones</th>}</tr></thead>
                 <tbody>
                   {visibles.map((p) => (
                     <tr key={p.id}>
@@ -176,12 +177,12 @@ export function Personas({ acceso, marca, lider, liderId = '' }: Props) {
                       <td>{p.ciudad}, {p.departamento}<small>{[describirZona(p), p.direccion].filter(Boolean).join(', ')}</small></td>
                       <td className="de-lista">{nombreDeLista(p.listaId) || 'Sin asignar'}{p.porQr && <small>Registrada por QR</small>}</td>
                       <td>{propio ? fechaCorta(p.creadoEn) : <>{p.lider}<small>{p.sector}</small></>}</td>
-                      <td className="acciones">
+                      {acceso.editar && <td className="acciones">
                         <div>
                           <button className="boton-icono" title="Editar" aria-label={`Editar a ${p.nombre}`} onClick={() => setEditando(p)}><MdEdit /></button>
                           <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${p.nombre}`} onClick={() => setPorEliminar({ persona: p })}><MdDelete /></button>
                         </div>
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>

@@ -72,13 +72,13 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
         <div className="titulo">
           <div>
             <h1>Configuración</h1>
-            <p>Los cambios se aplican al formulario de los asistentes, al panel y a las gráficas.</p>
+            <p>{acceso.editar ? 'Los cambios se aplican al formulario de los asistentes, al panel y a las gráficas.' : 'Tu cuenta solo puede ver la configuración.'}</p>
           </div>
-          <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+          {acceso.editar && <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>}
         </div>
 
         <div className="columnas">
-          <div className="secciones">
+          <fieldset className="secciones" disabled={!acceso.editar}>
             <section>
               <h2><MdBusiness />Organización</h2>
               <label>Nombre visible
@@ -127,7 +127,7 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
               </label>
               <label className="interruptor">
                 <input type="checkbox" role="switch" checked={datos.usarFoto} onChange={(e) => cambiar({ usarFoto: e.target.checked })} />
-                <span><strong>Fotografía</strong><small>Solo la ven los administradores, en la lista de asistentes.</small></span>
+                <span><strong>Fotografía</strong><small>Solo la ve quien tenga permiso en Asistentes.</small></span>
               </label>
               <p className="nota">Lo que esté encendido aparece como opción en cada evento. Lo que apagues deja de pedirse en los registros nuevos de todos los eventos y no aparece en su formulario. Las fotografías y ubicaciones ya guardadas no se borran: las sigues viendo en Asistentes.</p>
             </section>
@@ -212,7 +212,7 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <textarea required rows={6} maxLength={4000} value={datos.textoAutorizacion} onChange={(e) => cambiar({ textoAutorizacion: e.target.value })} />
               </label>
             </section>
-          </div>
+          </fieldset>
 
           <section className="vista" aria-label="Vista previa" style={variablesDeMarca(datos)}>
             <h2>Así lo verán los asistentes</h2>

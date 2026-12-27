@@ -25,7 +25,7 @@ const valida = {
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
     expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores']);
-    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '']);
+    expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
     const evento = crearEvento();
@@ -51,8 +51,8 @@ describe('instalar', () => {
 
 describe('acceso al panel', () => {
   it('deja entrar a un administrador activo', () => {
-    expect(servidor.pedir('sesion.ver', {}, crearToken())).toEqual({
-      ok: true, datos: { correo: DUENO, nombre: 'Dueña Ñandú' },
+    expect(servidor.pedir('sesion.ver', {}, crearToken())).toMatchObject({
+      ok: true, datos: { correo: DUENO, nombre: 'Dueña Ñandú', total: true, lider: null },
     });
   });
   it.each([
@@ -138,7 +138,7 @@ const registrar = (codigo: string, cambios = {}) => servidor.pedir('asistencia.r
 const listar = (eventoId: string) => servidor.pedir('asistentes.listar', { eventoId }, crearToken()).datos;
 
 describe('permisos', () => {
-  it.each(['configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
+  it.each(['usuarios.modulos', 'lideres.sectores', 'configuracion.completa', 'panel.ver', 'eventos.listar', 'eventos.guardar', 'eventos.cerrar', 'asistentes.listar', 'asistentes.agregar', 'asistentes.eliminar', 'asistentes.foto',
     'administradores.listar', 'administradores.guardar', 'administradores.eliminar', 'administradores.invitar', 'lideres.invitar', 'lideres.listar', 'lideres.guardar', 'lideres.eliminar', 'lideres.panel', 'lideres.repetidas', 'avisos.ver', 'listados.ver', 'listas.guardar', 'listas.eliminar', 'personas.guardar', 'personas.eliminar'])(
     '%s exige un administrador', (accion) => {
       expect(codigoDe(servidor.pedir(accion, {}))).toBe('sesion_invalida');
@@ -565,12 +565,12 @@ describe('administradores', () => {
   const ana = () => crearToken({ email: 'ana@gmail.com' });
 
   it('uno nuevo entra de inmediato y pierde el acceso al desactivarlo o eliminarlo', () => {
-    expect(guardar().datos).toEqual({ correo: 'ana@gmail.com', nombre: 'Ana Gil', activo: true, propietario: false });
-    expect(servidor.pedir('sesion.ver', {}, ana()).datos).toEqual({ correo: 'ana@gmail.com', nombre: 'Ana Gil' });
+    expect(guardar().datos).toMatchObject({ correo: 'ana@gmail.com', nombre: 'Ana Gil', activo: true, propietario: false });
+    expect(servidor.pedir('sesion.ver', {}, ana()).datos).toMatchObject({ correo: 'ana@gmail.com', nombre: 'Ana Gil', total: true, lider: null });
     guardar({ anterior: 'ana@gmail.com', activo: false });
     expect(codigoDe(servidor.pedir('sesion.ver', {}, ana()))).toBe('sin_permiso');
     expect(servidor.pedir('administradores.eliminar', { correo: 'ana@gmail.com' }, crearToken()).ok).toBe(true);
-    expect(servidor.pedir('administradores.listar', {}, crearToken()).datos).toEqual([{ correo: DUENO, nombre: '', activo: true, propietario: true }]);
+    expect(servidor.pedir('administradores.listar', {}, crearToken()).datos).toMatchObject([{ correo: DUENO, nombre: '', activo: true, propietario: true, total: true, lider: false }]);
   });
   it('no repite correos ni acepta datos incompletos', () => {
     guardar();
@@ -845,5 +845,72 @@ describe('registro en listas por QR y personas repetidas', () => {
       listaId: id, nombre: 'Ana Torres', documento: '1020', celular: '', correo: '', sexo: 'Mujer', direccion: '', ...LUGAR, mayorDeEdad: true, autoriza: true, autorizacionVersion: 1,
     }, token('luis'));
     expect(datos).toMatchObject({ porQr: false, tambienEn: ['Rosa Díaz'] });
+  });
+});
+
+describe('permisos por módulo', () => {
+  const ana = () => crearToken({ email: 'ana@gmail.com' });
+  const usuario = (cambios = {}, token = crearToken()) => servidor.pedir('administradores.guardar', { nombre: 'Ana Gil', correo: 'ana@gmail.com', ...cambios }, token);
+  const limitar = (permisos: Record<string, string>, cambios = {}) => usuario({ total: false, permisos, ...cambios });
+
+  it('cada quien solo entra a sus módulos y con su nivel', () => {
+    expect(limitar({ eventos: 'ver', asistentes: 'editar', dashboard: 'editar', inventado: 'editar', lideres: 'todo' }).datos).toMatchObject({
+      total: false, permisos: { dashboard: 'ver', eventos: 'ver', asistentes: 'editar' },
+    });
+    expect(servidor.pedir('sesion.ver', {}, ana()).datos.permisos).toEqual({ dashboard: 'ver', eventos: 'ver', asistentes: 'editar' });
+    expect(servidor.pedir('eventos.listar', {}, ana()).ok).toBe(true);
+    expect(codigoDe(servidor.pedir('eventos.guardar', nuevoEvento(), ana()))).toBe('sin_permiso');
+    expect(codigoDe(servidor.pedir('asistentes.eliminar', { id: 'x' }, ana()))).toBe('no_existe');
+    ['listados.ver', 'lideres.listar', 'lideres.repetidas', 'avisos.ver', 'configuracion.completa'].forEach((accion) => {
+      expect(codigoDe(servidor.pedir(accion, {}, ana()))).toBe('sin_permiso');
+    });
+  });
+  it('sin permisos, o con la celda dañada, no alcanza ningún módulo', () => {
+    limitar({});
+    const codigos = () => ['panel.ver', 'eventos.listar', 'listados.ver'].map((accion) => codigoDe(servidor.pedir(accion, {}, ana())));
+    expect(codigos()).toEqual(Array(3).fill('sin_permiso'));
+    const hoja = servidor.hojas.get('Administradores')!;
+    hoja.filas.at(-1)![5] = '{eventos';
+    expect(codigos()).toEqual(Array(3).fill('sin_permiso'));
+  });
+  it('solo el acceso total reparte permisos, aunque tenga todos los módulos', () => {
+    limitar(Object.fromEntries(servidor.pedir('usuarios.modulos', {}, crearToken()).datos.map((m: { clave: string }) => [m.clave, 'editar'])));
+    expect(servidor.pedir('listados.ver', {}, ana()).ok).toBe(true);
+    ['administradores.listar', 'administradores.eliminar', 'administradores.invitar', 'usuarios.modulos'].forEach((accion) => {
+      expect(codigoDe(servidor.pedir(accion, {}, ana()))).toBe('sin_permiso');
+    });
+    expect(codigoDe(usuario({ anterior: 'ana@gmail.com', total: true }, ana()))).toBe('sin_permiso');
+  });
+  it('los administradores anteriores conservan el acceso total, y nadie se cambia el suyo', () => {
+    expect(usuario().datos.total).toBe(true);
+    expect(codigoDe(usuario({ anterior: 'ana@gmail.com', total: false, permisos: {} }, ana()))).toBe('sin_permiso');
+    expect(codigoDe(servidor.pedir('administradores.guardar', { anterior: DUENO, correo: DUENO, nombre: 'Dueña', total: false, permisos: {} }, ana()))).toBe('sin_permiso');
+    // Una web anterior no envía los permisos.
+    limitar({ eventos: 'ver' }, { anterior: 'ana@gmail.com' });
+    expect(usuario({ anterior: 'ana@gmail.com' }).datos).toMatchObject({ total: false, permisos: { eventos: 'ver' } });
+  });
+  it('un administrador puede ser también líder, incluso quien se marca a sí mismo', () => {
+    const propia = { anterior: DUENO, correo: DUENO, nombre: 'Dueña Ñandú', total: true };
+    expect(servidor.pedir('administradores.guardar', { ...propia, lider: true }, crearToken()).datos.lider).toBe(true);
+    const { lider } = servidor.pedir('sesion.ver', {}, crearToken()).datos;
+    expect(lider).toMatchObject({ nombre: 'Dueña Ñandú', completo: false });
+    expect(servidor.pedir('lider.listados', {}, crearToken()).datos.lideres).toEqual([{ id: lider.id, nombre: 'Dueña Ñandú' }]);
+    servidor.pedir('administradores.guardar', { ...propia, lider: false }, crearToken());
+    expect(servidor.pedir('sesion.ver', {}, crearToken()).datos.lider).toBeNull();
+    expect(codigoDe(servidor.pedir('lider.listados', {}, crearToken()))).toBe('sin_permiso');
+    // Al volver a marcarlo recupera al mismo líder, con sus listas.
+    servidor.pedir('administradores.guardar', { ...propia, lider: true }, crearToken());
+    expect(servidor.pedir('sesion.ver', {}, crearToken()).datos.lider.id).toBe(lider.id);
+  });
+  it('al cambiar el correo de un usuario, el líder sigue a la cuenta nueva', () => {
+    limitar({}, { lider: true });
+    expect(limitar({}, { anterior: 'ana@gmail.com', correo: 'ana.gil@gmail.com' }).datos).toMatchObject({ correo: 'ana.gil@gmail.com', lider: true });
+    expect(codigoDe(servidor.pedir('lider.ver', {}, ana()))).toBe('sin_permiso');
+    expect(servidor.pedir('lider.ver', {}, crearToken({ email: 'ana.gil@gmail.com' })).ok).toBe(true);
+  });
+  it('el correo de ingreso de un usuario limitado no lo presenta como administrador', () => {
+    limitar({ eventos: 'ver' });
+    servidor.pedir('administradores.invitar', { correo: 'ana@gmail.com', sitio: 'https://ejemplo.com/' }, crearToken());
+    expect(servidor.correos.at(-1)!.body).toContain('Rol: Usuario del panel');
   });
 });

@@ -92,7 +92,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
           {evento && <p>{fechaLarga(evento.inicia)}, {evento.lugar}</p>}
         </div>
         <div className="fila no-imprimir">
-          <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>
+          {acceso.editar && <button className="boton" disabled={!evento} onClick={() => setAgregando(true)}><MdPersonAdd />Registro manual</button>}
           <button className="boton-claro" disabled={!visibles.length} onClick={() => descargar().catch(() => acceso.avisar('No pudimos crear el archivo de Excel. Intenta de nuevo.', true))}><MdDownload />Descargar Excel</button>
           <button className="boton-claro" disabled={!visibles.length} onClick={() => window.print()}><MdPrint />Imprimir o guardar PDF</button>
           <button className="boton-icono con-borde" title="Actualizar" aria-label="Actualizar" disabled={!evento} onClick={cargar}><MdRefresh /></button>
@@ -139,7 +139,7 @@ export function Asistentes({ acceso, eventoId, marca }: Props) {
                   <td className="no-imprimir acciones">
                     <div>
                       <button className="boton-icono" title="Ver fotografía y datos" aria-label={`Ver fotografía y datos de ${a.nombre}`} onClick={() => setViendo(a.id)}><MdVisibility /></button>
-                      <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>
+                      {acceso.editar && <button className="boton-icono peligro" title="Eliminar" aria-label={`Eliminar a ${a.nombre}`} onClick={() => setPorEliminar(a)}><MdDelete /></button>}
                     </div>
                   </td>
                 </tr>

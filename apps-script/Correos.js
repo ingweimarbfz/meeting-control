@@ -10,6 +10,13 @@ const TEXTOS_INVITACION = {
     detalle: 'Desde el panel puedes crear eventos, ver los asistentes y administrar a los líderes con sus listados.',
     aviso: 'En el panel hay datos personales de otras personas. No compartas tu cuenta.',
   },
+  limitado: {
+    rol: 'Usuario del panel',
+    ruta: '#/admin',
+    resumen: 'Ya puedes entrar al panel.',
+    detalle: 'En el menú verás los módulos que te asignó el administrador.',
+    aviso: 'En el panel puede haber datos personales de otras personas. No compartas tu cuenta.',
+  },
   lider: {
     rol: 'Líder',
     ruta: '#/lider',
@@ -37,7 +44,8 @@ function enviarInvitacion(persona, tipo, sitio) {
 
 function invitarAdministrador(datos) {
   const filas = leerFilas('Administradores');
-  return enviarInvitacion(filas[posicionDeAdministrador(filas, datos.correo)], 'admin', datos.sitio);
+  const usuario = filas[posicionDeAdministrador(filas, datos.correo)];
+  return enviarInvitacion(usuario, tieneAccesoTotal(usuario) ? 'admin' : 'limitado', datos.sitio);
 }
 
 function invitarLider(datos) {

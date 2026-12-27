@@ -51,7 +51,7 @@ export function CampoFoto({ foto, cambiar, trasera, opcional }: Props) {
           {foto ? <img src={foto} alt="Fotografía tomada" /> : <span className="silueta"><MdPerson /></span>}
           <div>
             <strong>Fotografía {opcional && <small>(opcional)</small>}</strong>
-            <p className="nota">Que se vea bien la cara. Solo la ven los administradores.</p>
+            <p className="nota">Que se vea bien la cara. Solo la ve el equipo autorizado.</p>
             {usarArchivo ? (
               <label className="boton-claro">
                 <MdCameraAlt />{sinCamara ? 'Elegir una imagen' : texto}
