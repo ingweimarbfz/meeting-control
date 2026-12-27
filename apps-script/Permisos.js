@@ -9,6 +9,7 @@ const MODULOS = {
   dashboard: { nombre: 'Dashboard', detalle: 'Resumen de eventos y asistencias', soloVer: true },
   eventos: { nombre: 'Eventos', detalle: 'Crear, editar y cerrar eventos' },
   asistentes: { nombre: 'Asistentes', detalle: 'Datos personales y fotografías de quienes se registran' },
+  convocatoria: { nombre: 'Medios de convocatoria', detalle: 'Cómo se enteraron las personas de cada evento', soloVer: true },
   'resumen-lideres': { nombre: 'Dashboard de líderes', detalle: 'Resumen de las listas y personas repetidas', soloVer: true },
   lideres: { nombre: 'Líderes', detalle: 'Crear líderes y darles acceso' },
   listados: { nombre: 'Listados', detalle: 'Listas y datos personales de todos los líderes' },

@@ -130,6 +130,10 @@ function Formulario({ inicial, acceso, alGuardar }: Props & { inicial: Datos }) 
                 <span><strong>Fotografía</strong><small>Solo la ve quien tenga permiso en Asistentes.</small></span>
               </label>
               <p className="nota">Lo que esté encendido aparece como opción en cada evento. Lo que apagues deja de pedirse en los registros nuevos de todos los eventos y no aparece en su formulario. Las fotografías y ubicaciones ya guardadas no se borran: las sigues viendo en Asistentes.</p>
+              <label>Opciones de «¿Cómo te enteraste de la convocatoria?»
+                <textarea rows={3} maxLength={2000} value={datos.mediosConvocatoria} onChange={(e) => cambiar({ mediosConvocatoria: e.target.value })} />
+                <small>Sepáralas con comas. Al final siempre están «Un líder», que pide su nombre, y «Otro». La pregunta se activa en cada evento.</small>
+              </label>
             </section>
 
             <section>

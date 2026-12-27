@@ -20,6 +20,8 @@ const CONFIGURACION_INICIAL = {
   // Lo que se puede pedir al registrarse. Cada evento elige entre lo que esté encendido.
   usarUbicacion: true,
   usarFoto: true,
+  // Opciones de «¿Cómo te enteraste de la convocatoria?». Convocatoria.js agrega «Un líder» y «Otro».
+  mediosConvocatoria: 'Redes sociales, WhatsApp, Un amigo o familiar, Medios de comunicación, Volante o afiche, Llamada telefónica',
   // 'abierto': cada quien se registra. 'mesa': solo registran los correos autorizados.
   modoRegistro: 'abierto',
   // Registros que puede hacer un mismo celular en cada evento. 0 es sin límite.
@@ -30,7 +32,7 @@ const CONFIGURACION_INICIAL = {
 };
 const CLAVES_PRIVADAS = ['correosMesa', 'sectores'];
 // Cambia el número al agregar claves: la versión publicada antes pudo dejar una copia sin ellas.
-const CACHE_CONFIGURACION = 'configuracion_3';
+const CACHE_CONFIGURACION = 'configuracion_4';
 // Una celda admite 50.000 caracteres.
 const LARGO_MAXIMO_LOGO = 45000;
 
@@ -78,6 +80,8 @@ function guardarConfiguracion(datos) {
 function validarConfiguracion(datos) {
   const texto = (clave, maximo) => String(datos[clave] == null ? '' : datos[clave]).trim().slice(0, maximo);
   const invalida = (mensaje) => errorApi('datos_invalidos', mensaje);
+  const separados = (clave, largo) =>
+    [...new Set(texto(clave, 2000).split(/[\n,;]+/).map((uno) => uno.trim().slice(0, largo)).filter(Boolean))];
   const configuracion = {
     nombre: texto('nombre', 80),
     lema: texto('lema', 70),
@@ -94,7 +98,11 @@ function validarConfiguracion(datos) {
     modoRegistro: datos.modoRegistro === 'mesa' ? 'mesa' : 'abierto',
     maximoPorCelular: Number(datos.maximoPorCelular),
     correosMesa: texto('correosMesa', 1000).toLowerCase().split(/[\s,;]+/).filter(Boolean).join(', '),
-    sectores: [...new Set(texto('sectores', 2000).split(/[\n,;]+/).map((sector) => sector.trim().slice(0, 80)).filter(Boolean))].join(', '),
+    // Una web anterior no envía esta lista: conserva la inicial.
+    mediosConvocatoria: datos.mediosConvocatoria === undefined
+      ? CONFIGURACION_INICIAL.mediosConvocatoria
+      : separados('mediosConvocatoria', 60).filter((medio) => ![MEDIO_LIDER, MEDIO_OTRO].includes(medio)).join(', '),
+    sectores: separados('sectores', 80).join(', '),
   };
   if (!configuracion.nombre) throw invalida('Escribe el nombre visible.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuracion.correoDatos)) {

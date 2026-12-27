@@ -14,6 +14,7 @@ function buscarEventoPorCodigo(codigo) {
 function verEventoPublico(codigo) {
   const evento = buscarEventoPorCodigo(codigo);
   const pide = loQuePide(evento);
+  const pideMedio = evento.pide_medio === 'si';
   return {
     codigo: evento.codigo,
     nombre: evento.nombre,
@@ -25,6 +26,8 @@ function verEventoPublico(codigo) {
     pideCodigo: Boolean(evento.codigo_dictado),
     pideUbicacion: pide.ubicacion,
     pideFoto: pide.foto,
+    // Vacío: el evento no pregunta cómo se enteraron.
+    medios: pideMedio ? mediosDeConvocatoria(configuracionVigente()) : [],
     modo: modoDeRegistro(evento),
     maximoPorCelular: configuracionVigente().maximoPorCelular,
   };
@@ -68,6 +71,7 @@ function eventoParaPanel(evento, asistentes) {
     modoRegistro: evento.modo_registro || '',
     pideUbicacion: evento.pide_ubicacion !== 'no',
     pideFoto: evento.pide_foto === 'si',
+    pideMedio: evento.pide_medio === 'si',
     estado: estadoEvento(evento, Date.now()),
     asistentes,
   };
@@ -135,6 +139,8 @@ function validarEvento(datos) {
     pide_ubicacion: pideUbicacion ? 'si' : 'no',
     pide_foto: datos.pideFoto === true ? 'si' : 'no',
   };
+  // Una web anterior no envía esta opción: se conserva la que hay.
+  if (datos.pideMedio !== undefined) evento.pide_medio = datos.pideMedio === true ? 'si' : 'no';
   if (!evento.nombre) throw invalido('Escribe el nombre del evento.');
   if (!evento.responsable) throw invalido('Escribe el responsable del evento.');
   if (evento.modo_registro === 'mesa' && !correosDeMesa(configuracionVigente()).length) {

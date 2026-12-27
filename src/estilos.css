@@ -253,6 +253,16 @@ input[type='color'] { padding: 4px; }
 .sin-repetidas { margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
 .sin-repetidas svg { font-size: 22px; color: var(--bien); }
 
+/* Medios de convocatoria */
+.medio-principal { margin-bottom: 18px; padding: 20px 24px; border-radius: var(--radio); background: var(--degradado); color: var(--principal-tinta); display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.medio-principal svg { font-size: 34px; }
+.medio-principal span { flex: 1 1 200px; min-width: 0; }
+.medio-principal strong { font-size: 22px; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.medio-principal small { color: inherit; opacity: 0.88; }
+.medio-principal b { font-size: 28px; line-height: 1.15; }
+.por-convocatoria { margin-top: 18px; }
+.por-convocatoria table { min-width: 0; }
+
 /* Usuarios y permisos */
 .permisos .estado { margin-left: 8px; }
 .modulos { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linea); border-radius: 10px; }

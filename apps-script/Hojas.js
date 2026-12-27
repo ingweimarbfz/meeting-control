@@ -6,13 +6,13 @@ const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
     'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'creado_por', 'creado_en',
-    'responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto',
+    'responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio',
   ],
   Asistentes: [
     'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',
     'latitud', 'longitud', 'precision_m', 'distancia_m', 'ubicacion_estado',
     'hora_dispositivo', 'hora_servidor', 'sin_conexion', 'equipo_id', 'registrado_por', 'mayor_de_edad',
-    'autorizacion_version', 'autorizado_en', 'foto_libro',
+    'autorizacion_version', 'autorizado_en', 'foto_libro', 'medio', 'medio_detalle',
   ],
   Lideres: [
     'id', 'correo', 'nombre', 'documento', 'celular', 'sector', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre',
