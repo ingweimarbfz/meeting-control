@@ -40,6 +40,7 @@ function instalar() {
   estrenarColores();
   repartirEnListas();
   darCodigosAListas();
+  crearRequisitosIniciales();
 
   console.log('Hoja de cálculo: ' + libro.getUrl());
   if (!propiedades.getProperty('GOOGLE_CLIENT_ID')) {

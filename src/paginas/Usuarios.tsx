@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MdContentCopy, MdDelete, MdEdit, MdMailOutline, MdPersonAdd } from 'react-icons/md';
-import { api, SITIO, type Administrador, type CuentaUsuario, type DatosUsuario, type Modulo, type Nivel } from '../api';
+import { api, SITIO, type Administrador, type CuentaUsuario, type DatosUsuario, type Equipos, type Jefe, type Modulo, type Nivel } from '../api';
 import { Avatar } from './Avatar';
 import { Confirmar, Dialogo } from './Dialogo';
 import { CasillaInvitacion, enviarInvitacion } from './Invitacion';
@@ -16,6 +16,7 @@ interface Props {
 export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
   const [lista, setLista] = useState<CuentaUsuario[]>();
   const [modulos, setModulos] = useState<Modulo[]>([]);
+  const [jefes, setJefes] = useState<Jefe[]>([]);
   const [editando, setEditando] = useState<CuentaUsuario | 'nuevo'>();
   const [porEliminar, setPorEliminar] = useState<CuentaUsuario>();
   const [eliminando, setEliminando] = useState(false);
@@ -23,8 +24,8 @@ export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
   const enlace = `${SITIO}#/admin`;
 
   useEffect(() => {
-    Promise.all([api.listarUsuarios(acceso.token), api.listarModulos(acceso.token)])
-      .then(([usuarios, todos]) => { setLista(usuarios); setModulos(todos); }, (e) => setError(acceso.fallo(e)));
+    Promise.all([api.listarUsuarios(acceso.token), api.listarModulos(acceso.token), api.verCargos(acceso.token)])
+      .then(([usuarios, todos, catalogo]) => { setLista(usuarios); setModulos(todos); setJefes(catalogo.jefes); }, (e) => setError(acceso.fallo(e)));
   }, []);
 
   const eliminar = async ({ correo, nombre }: CuentaUsuario) => {
@@ -45,6 +46,10 @@ export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
     const suyos = modulos.filter(({ clave }) => usuario.permisos[clave]);
     if (!suyos.length) return 'Ningún módulo del panel';
     return suyos.map(({ clave, nombre, soloVer }) => (usuario.permisos[clave] === 'ver' && !soloVer ? `${nombre} (solo ver)` : nombre)).join(', ');
+  };
+  const alcance = ({ total, permisos, equipos }: CuentaUsuario) => {
+    if (total || !permisos.personal || equipos === 'todos') return '';
+    return `Personal a cargo de: ${jefes.filter(({ id }) => equipos.includes(id)).map(({ nombre }) => nombre).join(', ') || 'nadie todavía'}`;
   };
 
   return (
@@ -77,6 +82,7 @@ export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
                     <td className="permisos">
                       <strong>{u.total ? 'Administrador' : 'Acceso por módulos'}</strong>{u.lider && <span className="estado programado">También es líder</span>}
                       <small>{u.total ? 'Todos los módulos, también los que se agreguen después' : resumen(u)}</small>
+                      {alcance(u) && <small>{alcance(u)}</small>}
                     </td>
                     <td><span className={`estado ${u.activo ? 'abierto' : ''}`}>{u.activo ? 'Activo' : 'Inactivo'}</span></td>
                     <td className="acciones">
@@ -98,6 +104,7 @@ export function Usuarios({ acceso, propio, alCambiarPropio }: Props) {
           usuario={editando === 'nuevo' ? undefined : editando}
           propio={propio}
           modulos={modulos}
+          jefes={jefes}
           acceso={acceso}
           alCerrar={() => setEditando(undefined)}
           alGuardar={(guardado, invitar) => {
@@ -128,12 +135,13 @@ interface FormularioProps {
   usuario?: CuentaUsuario;
   propio: Administrador;
   modulos: Modulo[];
+  jefes: Jefe[];
   acceso: Acceso;
   alCerrar: () => void;
   alGuardar: (usuario: CuentaUsuario, invitar: boolean) => void;
 }
 
-function Formulario({ usuario, propio, modulos, acceso, alCerrar, alGuardar }: FormularioProps) {
+function Formulario({ usuario, propio, modulos, jefes, acceso, alCerrar, alGuardar }: FormularioProps) {
   const esPropio = usuario?.correo === propio.correo;
   // El acceso propio y el de la cuenta dueña no se cambian aquí: así siempre queda alguien que puede entrar.
   const fijo = esPropio || usuario?.propietario;
@@ -144,6 +152,7 @@ function Formulario({ usuario, propio, modulos, acceso, alCerrar, alGuardar }: F
     activo: usuario?.activo ?? true,
     total: usuario?.total ?? false,
     permisos: usuario && !usuario.total ? usuario.permisos : {},
+    equipos: usuario?.equipos ?? [],
     lider: usuario?.lider ?? false,
   });
   const [invitar, setInvitar] = useState(!usuario);
@@ -158,6 +167,7 @@ function Formulario({ usuario, propio, modulos, acceso, alCerrar, alGuardar }: F
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     if (!datos.total && !datos.lider && !Object.keys(datos.permisos).length) return setError('Elige al menos un módulo, o marca que es líder.');
+    if (!datos.total && datos.permisos.personal && !datos.equipos.length) return setError('Elige qué personal de Talento Humano podrá ver.');
     setGuardando(true);
     setError('');
     try {
@@ -210,6 +220,7 @@ function Formulario({ usuario, propio, modulos, acceso, alCerrar, alGuardar }: F
                   ))}
                 </ul>
               )}
+              {!datos.total && datos.permisos.personal && <CampoEquipos equipos={datos.equipos} jefes={jefes} cambiar={(equipos) => cambiar({ equipos })} />}
               <label className="casilla">
                 <input type="checkbox" checked={datos.activo} onChange={(e) => cambiar({ activo: e.target.checked })} />
                 <span>Puede entrar al panel</span>
@@ -225,5 +236,34 @@ function Formulario({ usuario, propio, modulos, acceso, alCerrar, alGuardar }: F
         </footer>
       </form>
     </Dialogo>
+  );
+}
+
+interface CampoEquiposProps {
+  equipos: Equipos;
+  jefes: Jefe[];
+  cambiar: (equipos: Equipos) => void;
+}
+
+/** Qué hojas de vida alcanza quien tiene ese módulo. */
+function CampoEquipos({ equipos, jefes, cambiar }: CampoEquiposProps) {
+  const todos = equipos === 'todos';
+  const elegidos = todos ? [] : equipos;
+  return (
+    <fieldset className="pide">
+      <legend>¿Qué personal de Talento Humano verá?</legend>
+      <label className="casilla">
+        <input type="checkbox" checked={todos} onChange={(e) => cambiar(e.target.checked ? 'todos' : [])} />
+        <span>Todo el personal, también los equipos nuevos</span>
+      </label>
+      {!todos && (jefes.length
+        ? jefes.map(({ id, nombre, dependencia }) => (
+          <label key={id} className="casilla">
+            <input type="checkbox" checked={elegidos.includes(id)} onChange={(e) => cambiar(e.target.checked ? [...elegidos, id] : elegidos.filter((otro) => otro !== id))} />
+            <span>Personal a cargo de {nombre}{dependencia && `, ${dependencia}`}</span>
+          </label>
+        ))
+        : <p className="nota">Para autorizar solo un equipo, crea primero a su jefe en Cargos y requisitos.</p>)}
+    </fieldset>
   );
 }

@@ -125,6 +125,21 @@ Al actualizar desde una versión sin listas, ejecuta `instalar` **antes** de cre
 
 Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA del DANE, tomados del paquete [@colombia-kit/divipola](https://www.npmjs.com/package/@colombia-kit/divipola) (datos con licencia CC BY-SA 4.0), con algunos nombres abreviados, como Cali o Cúcuta.
 
+## Talento Humano
+
+Control del personal vinculado, con los permisos de «Usuarios y permisos».
+
+1. En **Cargos y requisitos** se crean los cargos, los requisitos y los jefes. Un requisito se exige a todo el personal o solo a los cargos que lo marquen, como obligatorio u opcional. Hay requisitos iniciales que se pueden cambiar o borrar.
+2. En **Hojas de vida** se registra a cada persona con su cargo y su jefe.
+
+- **Solo ver** o **ver y editar:** un administrador lo decide para cada usuario, y también si alcanza todo el personal o solo los equipos de ciertos jefes. Sin elegir equipos no ve a nadie. El servidor lo comprueba en cada solicitud.
+- Crear un jefe no le da acceso: se le autoriza como a cualquier usuario.
+- Solo un administrador borra una hoja de vida. Quien deja de trabajar queda como Inactivo.
+- Un cargo o un jefe con personas no se puede borrar; al desactivarlo deja de asignarse a personas nuevas.
+- La hoja guarda quién hizo el último cambio y cuándo.
+
+Al actualizar desde una versión sin Talento Humano, ejecuta `instalar` **antes** de crear la versión nueva.
+
 ## Usuarios y permisos
 
 En **Usuarios y permisos** se agrega a cada persona con su correo de Gmail o de Google Workspace, y se le envía el enlace de ingreso (`#/admin`).

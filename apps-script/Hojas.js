@@ -26,7 +26,17 @@ const HOJAS = {
   ],
   Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en', 'codigo', 'cierra'],
   Configuracion: ['clave', 'valor'],
-  Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en', 'permisos'],
+  Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en', 'permisos', 'equipos'],
+  Requisitos: ['id', 'nombre', 'seccion', 'detalle', 'todos', 'meses', 'activo', 'creado_por', 'creado_en'],
+  Cargos: ['id', 'nombre', 'detalle', 'requisitos', 'activo', 'creado_por', 'creado_en'],
+  Jefes: ['id', 'nombre', 'dependencia', 'activo', 'creado_por', 'creado_en'],
+  Personal: [
+    'id', 'tipo_documento', 'documento', 'nombres', 'apellidos', 'nacimiento', 'sexo', 'celular', 'correo', 'direccion',
+    'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'cargo_id', 'jefe_id', 'ingreso', 'estado',
+    'nivel_educativo', 'profesion', 'institucion', 'eps', 'arl', 'pension', 'cesantias',
+    'emergencia_nombre', 'emergencia_celular', 'notas', 'autorizado_en',
+    'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en',
+  ],
 };
 
 function propiedad(nombre) {

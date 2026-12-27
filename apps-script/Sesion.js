@@ -15,7 +15,7 @@ function exigirAdministrador(token) {
       String(fila.activo).toLowerCase() === 'si'
   );
   if (!admin) throw errorApi('sin_permiso', 'Esta cuenta no tiene acceso al panel.');
-  return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre, total: tieneAccesoTotal(admin), permisos: permisosDe(admin) };
+  return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre, total: tieneAccesoTotal(admin), permisos: permisosDe(admin), equipos: equiposDe(admin) };
 }
 
 /** Quien atiende la mesa solo puede registrar: no ve la lista ni el panel. */
