@@ -31,6 +31,8 @@ export interface Configuracion {
 export interface ConfiguracionCompleta extends Configuracion {
   correosMesa: string;
   sectores: string;
+  /** Correo semanal con los pendientes de Talento Humano. */
+  correoPersonal: boolean;
 }
 
 export interface EventoPublico {
@@ -275,10 +277,14 @@ export interface Repetida {
 
 export interface Aviso {
   id: string;
-  tipo: 'repetida' | 'nueva';
+  tipo: 'repetida' | 'nueva' | 'contrato' | 'soporte' | 'requisito';
   titulo: string;
   mensaje: string;
+  /** Con hora, o solo AAAA-MM-DD en los de Talento Humano. */
   fecha: string;
+  urgente?: boolean;
+  /** Persona del personal a la que se refiere. */
+  personaId?: string;
 }
 
 export interface Avisos {
@@ -474,6 +480,45 @@ export interface Personal {
   personas: Trabajador[];
 }
 
+/** Algo por resolver de una persona del personal. */
+export interface Pendiente {
+  id: string;
+  tipo: 'contrato' | 'soporte' | 'requisito';
+  texto: string;
+  urgente: boolean;
+  /** AAAA-MM-DD, o vacío si no tiene fecha. */
+  vence: string;
+  personaId: string;
+  persona: string;
+  jefeId: string;
+}
+
+export interface GrupoPersonal {
+  id: string;
+  nombre: string;
+  personas: number;
+  /** Porcentaje promedio. */
+  cumplimiento: number;
+}
+
+/** Solo cuenta a las personas activas que alcanza quien consulta. */
+export interface ResumenPersonal {
+  activas: number;
+  inactivas: number;
+  /** Con todos los requisitos obligatorios al día. */
+  completas: number;
+  cumplimiento: number;
+  contratos: Partial<Record<EstadoContrato | 'sin_contrato', number>>;
+  tipos: Record<string, number>;
+  soportesPorVencer: number;
+  soportesVencidos: number;
+  requisitosFaltantes: number;
+  cargos: GrupoPersonal[];
+  jefes: GrupoPersonal[];
+  /** Primero lo urgente. */
+  pendientes: Pendiente[];
+}
+
 export type Anexo = 'contratos' | 'soportes';
 
 /** Sin `id`, crea uno nuevo. Al corregirlo sin `archivo`, conserva el que tenía. */
@@ -594,6 +639,8 @@ export const api = {
     pedir<Integrante>(propio ? 'lider.guardarPersona' : 'personas.guardar', datos, token),
   eliminarPersona: (propio: boolean, id: string, token: string) =>
     pedir<{ id: string }>(propio ? 'lider.eliminarPersona' : 'personas.eliminar', { id }, token),
+  verResumenPersonal: (token: string) => pedir<ResumenPersonal>('personal.resumen', {}, token),
+  verAvisosPersonal: (token: string) => pedir<Avisos>('personal.avisos', {}, token),
   verPersonal: (token: string) => pedir<Personal>('personal.ver', {}, token),
   /** `autoriza` solo hace falta al crear. */
   guardarTrabajador: (datos: DatosTrabajador & { id?: string; autoriza?: boolean }, token: string) => pedir<Trabajador>('personal.guardar', datos, token),

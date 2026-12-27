@@ -35,7 +35,7 @@ interface Props<Usuario> {
   marca: Configuracion;
   entrar: (token: string) => Promise<Usuario>;
   /** Sin avisos no hay campana. */
-  avisos: (usuario: Usuario) => { consultar: (token: string) => Promise<Avisos>; destinos: Record<Aviso['tipo'], string> } | undefined;
+  avisos: (usuario: Usuario) => { consultar: (token: string) => Promise<Avisos>; destinos: Partial<Record<Aviso['tipo'], string>> } | undefined;
   children: (acceso: Acceso, usuario: Usuario, seccion: string, cambiar: (usuario: Usuario) => void) => ReactNode;
 }
 

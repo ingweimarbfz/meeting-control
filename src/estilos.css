@@ -300,6 +300,7 @@ input[type='color'] { padding: 4px; }
 .anexos small { display: block; }
 .anexos .acciones-anexo { flex: none; display: flex; gap: 4px; }
 .verificado { color: var(--bien); }
+.por-resolver { margin-top: 18px; }
 
 /* Toast y notificaciones */
 .toast {
@@ -329,6 +330,8 @@ input[type='color'] { padding: 4px; }
 .campana-panel li i { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 18px; }
 .campana-panel li i.repetida { background: var(--ojo-50); color: var(--ojo); }
 .campana-panel li i.nueva { background: var(--bien-50); color: var(--bien); }
+.campana-panel li i:is(.contrato, .soporte, .requisito) { background: var(--ojo-50); color: var(--ojo); }
+.campana-panel li i.urgente { background: var(--mal-50); color: var(--mal); }
 .campana-panel .vacio { padding: 28px 18px; }
 .campana-panel > .nota { padding: 12px 18px; border-top: 1px solid var(--linea-2); }
 .emergentes { position: fixed; top: 76px; right: 24px; z-index: 60; width: min(360px, calc(100vw - 24px)); display: grid; gap: 10px; }

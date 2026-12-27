@@ -1,5 +1,5 @@
-import { MdAdminPanelSettings, MdBadge, MdCampaign, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings, MdWork, MdWorkspaces } from 'react-icons/md';
-import { api, type Administrador, type Configuracion as DatosMarca } from '../api';
+import { MdAdminPanelSettings, MdAnalytics, MdBadge, MdCampaign, MdContacts, MdDashboard, MdEvent, MdGroups, MdInsights, MdPerson, MdPlaylistAdd, MdSettings, MdWork, MdWorkspaces } from 'react-icons/md';
+import { api, type Administrador, type Aviso, type Avisos, type Configuracion as DatosMarca } from '../api';
 import { Asistentes } from './Asistentes';
 import { Cargos } from './Cargos';
 import { Configuracion } from './Configuracion';
@@ -9,6 +9,7 @@ import { Eventos } from './Eventos';
 import { Lideres } from './Lideres';
 import { Marco, type Menu } from './Marco';
 import { PanelLideres } from './PanelLideres';
+import { PanelPersonal } from './PanelPersonal';
 import { PerfilDeLider } from './PerfilDeLider';
 import { Personas } from './Personas';
 import { TalentoHumano } from './TalentoHumano';
@@ -19,7 +20,7 @@ export const MODULOS = [
   ['General', [['dashboard', 'Dashboard', MdDashboard]]],
   ['Reuniones', [['eventos', 'Eventos', MdEvent], ['asistentes', 'Asistentes', MdGroups], ['convocatoria', 'Medios de convocatoria', MdCampaign]]],
   ['Líderes', [['resumen-lideres', 'Dashboard de líderes', MdInsights], ['lideres', 'Líderes', MdBadge], ['listados', 'Listados', MdContacts]]],
-  ['Talento Humano', [['personal', 'Hojas de vida', MdWork], ['cargos', 'Cargos y requisitos', MdWorkspaces]]],
+  ['Talento Humano', [['resumen-personal', 'Dashboard de personal', MdAnalytics], ['personal', 'Hojas de vida', MdWork], ['cargos', 'Cargos y requisitos', MdWorkspaces]]],
   ['Sistema', [['configuracion', 'Configuración', MdSettings]]],
 ] as const satisfies Menu;
 const DE_LIDER = ['Mi equipo', [['mis-listas', 'Mis listas', MdPlaylistAdd], ['mi-resumen', 'Mi dashboard', MdInsights], ['mis-datos', 'Mis datos', MdPerson]]] as const;
@@ -32,16 +33,29 @@ function menuDe({ permisos, total, lider }: Administrador): Menu {
   return grupos.filter(([, enlaces]) => enlaces.length);
 }
 
-/** Los avisos de todos los líderes, o solo los de sus listas si no tiene ese módulo. */
+/** Los avisos de todos los líderes, o solo los de sus listas si no tiene ese módulo, y los de Talento Humano. */
 function avisosDe({ permisos, lider }: Administrador) {
+  const fuentes: ((token: string) => Promise<Avisos>)[] = [];
+  const destinos: Partial<Record<Aviso['tipo'], string>> = {};
   if (permisos['resumen-lideres']) {
-    return {
-      consultar: (token: string) => api.verAvisos(false, token),
-      destinos: { repetida: '#/admin/resumen-lideres/repetidas', nueva: permisos.listados ? '#/admin/listados' : '#/admin/resumen-lideres' },
-    };
+    fuentes.push((token) => api.verAvisos(false, token));
+    Object.assign(destinos, { repetida: '#/admin/resumen-lideres/repetidas', nueva: permisos.listados ? '#/admin/listados' : '#/admin/resumen-lideres' });
+  } else if (lider) {
+    fuentes.push((token) => api.verAvisos(true, token));
+    Object.assign(destinos, { repetida: '#/admin/mi-resumen/repetidas', nueva: '#/admin/mis-listas' });
   }
-  return lider ? { consultar: (token: string) => api.verAvisos(true, token), destinos: { repetida: '#/admin/mi-resumen/repetidas', nueva: '#/admin/mis-listas' } } : undefined;
+  if (permisos.personal || permisos['resumen-personal']) {
+    fuentes.push(api.verAvisosPersonal);
+    const pagina = permisos.personal ? '#/admin/personal' : '#/admin/resumen-personal';
+    Object.assign(destinos, { contrato: pagina, soporte: pagina, requisito: pagina });
+  }
+  return fuentes.length ? { consultar: async (token: string) => juntar(await Promise.all(fuentes.map((ver) => ver(token)))), destinos } : undefined;
 }
+
+const juntar = (partes: Avisos[]): Avisos => ({
+  total: partes.reduce((suma, { total }) => suma + total, 0),
+  avisos: partes.flatMap(({ avisos }) => avisos).sort((a, b) => b.fecha.localeCompare(a.fecha)),
+});
 
 interface Props {
   seccion?: string;
@@ -82,7 +96,8 @@ export function Admin({ seccion, id, marca, alCambiarMarca }: Props) {
             {actual === 'resumen-lideres' && <PanelLideres acceso={acceso} />}
             {actual === 'lideres' && <Lideres acceso={acceso} verListados={Boolean(permisos.listados)} />}
             {actual === 'listados' && <Personas key={id} acceso={acceso} liderId={id} marca={marca} />}
-            {actual === 'personal' && <TalentoHumano acceso={acceso} eliminar={usuario.total} />}
+            {actual === 'personal' && <TalentoHumano acceso={acceso} personaId={id} eliminar={usuario.total} />}
+            {actual === 'resumen-personal' && <PanelPersonal acceso={acceso} abrirFichas={Boolean(permisos.personal)} />}
             {actual === 'cargos' && <Cargos acceso={acceso} />}
             {actual === 'configuracion' && <Configuracion acceso={acceso} alGuardar={alCambiarMarca} />}
           </>

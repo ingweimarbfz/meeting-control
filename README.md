@@ -148,6 +148,17 @@ Control del personal vinculado, con los permisos de «Usuarios y permisos».
 - Los archivos quedan en la carpeta privada «Talento Humano: contratos y soportes» del Drive de la cuenta dueña y ocupan su espacio. No la compartas: la aplicación los entrega solo a quien alcanza el equipo de la persona. Lo que se reemplaza o se elimina pasa 30 días en la papelera.
 - El permiso de Drive que se pide solo alcanza los archivos que crea esta aplicación.
 
+### Dashboard, avisos y correo semanal
+
+- **Dashboard de personal** es un módulo aparte: se puede dar sin las hojas de vida. Muestra solo los equipos que alcanza cada usuario y solo cuenta a las personas activas.
+- La campana avisa de contratos y soportes vencidos o a 30 días de vencer, de quien no tiene contrato y de los requisitos obligatorios que faltan.
+- Los lunes llega un correo con esos pendientes a quienes pueden ver las hojas de vida, si los hay. Se apaga en **Configuración**. Usa el mismo cupo diario de los correos de ingreso.
+
+El correo se activa una sola vez, a mano para no pedir otro permiso de Google:
+
+1. En el editor de Apps Script, abre **Activadores** y añade uno: función `enviarResumenPersonal`, implementación **Principal** (el código guardado), según tiempo, semanal, lunes, de 7 a 8 a. m.
+2. Para que el correo lleve un botón, agrega en **Configuración del proyecto** la propiedad `SITIO_WEB` con la dirección de la web, terminada en `/`.
+
 Al actualizar desde una versión sin contratos ni soportes, reemplaza también `appsscript.json` y ejecuta `instalar` para aceptar el permiso de Drive **antes** de crear la versión nueva; sin él, el servidor deja de responder.
 
 ## Usuarios y permisos
