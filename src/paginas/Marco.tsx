@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { MdInsights, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
+import { MdInsights, MdLock, MdLogout, MdMenu, MdQrCode2, MdVerifiedUser } from 'react-icons/md';
 import type { IconType } from 'react-icons';
 import { ErrorApi, type Aviso, type Avisos, type Configuracion } from '../api';
 import { leerIdentidad, olvidarSesionGoogle } from '../google';
@@ -16,6 +16,8 @@ export interface Acceso {
   fallo: (error: unknown) => string;
   /** Muestra un toast con el resultado de una acción. */
   avisar: (texto: string, error?: boolean) => void;
+  /** Falso si solo puede ver el módulo. El servidor lo comprueba en cada acción. */
+  editar: boolean;
 }
 
 export type Menu = readonly (readonly [string, readonly (readonly [string, string, IconType])[]])[];
@@ -23,22 +25,22 @@ export type Menu = readonly (readonly [string, readonly (readonly [string, strin
 interface Props<Usuario> {
   /** Parte de la dirección antes de la sección: "admin" o "lider". */
   base: string;
-  rol: string;
+  rol: (usuario: Usuario) => string;
   titulo: string;
   texto: string;
-  menu: Menu;
+  menu: (usuario: Usuario) => Menu;
   seccion?: string;
   marca: Configuracion;
   entrar: (token: string) => Promise<Usuario>;
-  consultarAvisos: (token: string) => Promise<Avisos>;
-  destinos: Record<Aviso['tipo'], string>;
+  /** Sin avisos no hay campana. */
+  avisos: (usuario: Usuario) => { consultar: (token: string) => Promise<Avisos>; destinos: Record<Aviso['tipo'], string> } | undefined;
   children: (acceso: Acceso, usuario: Usuario, seccion: string, cambiar: (usuario: Usuario) => void) => ReactNode;
 }
 
 const enPantallaAncha = () => window.innerWidth > 1024;
 
 /** Ingreso con Google, menú y barra superior que comparten el administrador y los líderes. */
-export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, consultarAvisos, destinos, children }: Props<Usuario>) {
+export function Marco<Usuario extends { nombre: string; correo: string }>({ base, rol, titulo, texto, menu, seccion, marca, entrar, avisos, children }: Props<Usuario>) {
   // La sesión vive solo en memoria: al cerrar o recargar la página hay que entrar de nuevo.
   const [sesion, setSesion] = useState<{ token: string; usuario: Usuario; foto: string }>();
   const [aviso, setAviso] = useState('');
@@ -69,6 +71,7 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
 
   const acceso: Acceso = {
     token: sesion.token,
+    editar: true,
     fallo: (error) => {
       if (error instanceof ErrorApi && error.codigo === 'sesion_invalida') {
         salir('Tu sesión venció. Entra de nuevo para continuar.');
@@ -80,16 +83,18 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
       if (!error) setCambios((total) => total + 1);
     },
   };
-  const secciones = menu.flatMap(([, enlaces]) => enlaces);
-  const [clave, nombreSeccion] = secciones.find(([otra]) => otra === seccion) ?? secciones[0];
   const { usuario, foto } = sesion;
+  const grupos = menu(usuario);
+  const secciones = grupos.flatMap(([, enlaces]) => enlaces);
+  const [clave, nombreSeccion] = secciones.find(([otra]) => otra === seccion) ?? secciones[0] ?? ['', 'Panel'];
+  const campana = avisos(usuario);
   const nombre = usuario.nombre || usuario.correo;
   return (
     <div className={abierto ? 'panel con-menu' : 'panel'}>
       <aside className="menu no-imprimir" id="menu">
         <div className="menu-marca"><Marca marca={marca} /></div>
         <nav aria-label="Principal">
-          {menu.map(([grupo, enlaces]) => (
+          {grupos.map(([grupo, enlaces]) => (
             <div key={grupo}>
               <p>{grupo}</p>
               {enlaces.map(([otra, texto, Icono]) => (
@@ -107,7 +112,7 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
         </nav>
         <div className="menu-cuenta">
           <Avatar nombre={nombre} foto={foto} />
-          <span><strong>{nombre}</strong><small>{rol}</small></span>
+          <span><strong>{nombre}</strong><small>{rol(usuario)}</small></span>
           <button className="boton-icono" title="Cerrar sesión" aria-label="Cerrar sesión" onClick={() => salir()}><MdLogout /></button>
         </div>
       </aside>
@@ -119,11 +124,13 @@ export function Marco<Usuario extends { nombre: string; correo: string }>({ base
             <strong>{nombreSeccion}</strong>
             <small>{new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</small>
           </div>
-          <Campana cuenta={usuario.correo} consultar={() => consultarAvisos(sesion.token)} cambios={cambios} destinos={destinos} />
+          {campana && <Campana cuenta={usuario.correo} consultar={() => campana.consultar(sesion.token)} cambios={cambios} destinos={campana.destinos} />}
           <span className="superior-correo">{usuario.correo}</span>
           <Avatar nombre={nombre} foto={foto} />
         </header>
-        {children(acceso, usuario, clave, (nuevo) => setSesion({ ...sesion, usuario: nuevo }))}
+        {clave
+          ? children(acceso, usuario, clave, (nuevo) => setSesion({ ...sesion, usuario: nuevo }))
+          : <main><section className="tarjeta vacio"><MdLock /><p>Tu cuenta todavía no tiene módulos asignados. Pídeselos a un administrador.</p></section></main>}
       </div>
       {toast}
     </div>

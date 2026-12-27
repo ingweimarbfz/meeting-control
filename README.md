@@ -96,19 +96,30 @@ Al actualizar desde una versión sin listas, ejecuta `instalar` **antes** de cre
 
 Los departamentos y municipios (`src/municipios.json`) son los de la DIVIPOLA del DANE, tomados del paquete [@colombia-kit/divipola](https://www.npmjs.com/package/@colombia-kit/divipola) (datos con licencia CC BY-SA 4.0), con algunos nombres abreviados, como Cali o Cúcuta.
 
-## Administradores
+## Usuarios y permisos
 
-En **Administradores** se agregan con su nombre y su correo de Gmail o de Google Workspace, y se les envía el enlace de ingreso (`#/admin`). Ven y cambian todo.
+En **Usuarios y permisos** se agrega a cada persona con su correo de Gmail o de Google Workspace, y se le envía el enlace de ingreso (`#/admin`).
 
+- **Administrador:** ve y cambia todo, también los módulos que se agreguen después, y es quien reparte permisos.
+- **Por módulos:** en cada uno se elige sin acceso, solo ver o ver y editar. El servidor comprueba el permiso en cada solicitud.
+- **También es líder:** la misma cuenta llena sus propias listas desde el panel, en «Mi equipo». Al quitarlo, sus listas se conservan.
 - Al desactivar o eliminar a alguien pierde el acceso de inmediato.
 - La cuenta dueña de la hoja no se puede quitar desde el panel, y nadie cambia su propio acceso.
 - Quien tenga acceso a la hoja también puede ver los datos: no la compartas con enlace.
 
 El ingreso es solo con Google porque GitHub [pide no enviar contraseñas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) desde sitios de Pages.
 
+### Agregar un módulo
+
+1. En `apps-script/Permisos.js`, agrégalo a `MODULOS`.
+2. En `apps-script/Principal.js`, pon ese `modulo` y su `nivel` a cada acción nueva. Una acción sin módulo queda solo para administradores.
+3. En `src/paginas/Admin.tsx`, ponlo en el menú con la misma clave.
+
+Aparece solo en la página de permisos, sin acceso para los usuarios por módulos hasta que un administrador se lo dé. Al actualizar desde una versión sin permisos, ejecuta `instalar` antes de crear la versión nueva; los administradores que ya estaban conservan todo.
+
 ## Correo de ingreso
 
-Al crear a un administrador o a un líder se le puede enviar un correo con el enlace y los pasos para entrar. El sobre de cada fila lo envía otra vez.
+Al crear a un usuario o a un líder se le puede enviar un correo con el enlace y los pasos para entrar. El sobre de cada fila lo envía otra vez.
 
 - Sale del Gmail dueño de la hoja, con el nombre, el lema, el logo y los colores de Configuración. El logo inicial se dibuja sin imágenes, porque muchos buzones las bloquean si el remitente es nuevo. Las respuestas llegan al correo de contacto de Configuración.
 - No tiene costo. Google permite [100 destinatarios al día](https://developers.google.com/apps-script/guides/services/quotas) en una cuenta de Gmail.

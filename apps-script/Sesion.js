@@ -1,5 +1,5 @@
 /**
- * Acceso de administradores. La web envía el token de identidad que entrega
+ * Acceso al panel. La web envía el token de identidad que entrega
  * "Iniciar sesión con Google"; aquí se comprueba su firma y se exige que el
  * correo esté activo en la pestaña Administradores.
  */
@@ -15,7 +15,7 @@ function exigirAdministrador(token) {
       String(fila.activo).toLowerCase() === 'si'
   );
   if (!admin) throw errorApi('sin_permiso', 'Esta cuenta no tiene acceso al panel.');
-  return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre };
+  return { correo: identidad.correo, nombre: admin.nombre || identidad.nombre, total: tieneAccesoTotal(admin), permisos: permisosDe(admin) };
 }
 
 /** Quien atiende la mesa solo puede registrar: no ve la lista ni el panel. */

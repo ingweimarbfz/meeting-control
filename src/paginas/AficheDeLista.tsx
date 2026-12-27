@@ -51,13 +51,13 @@ export function AficheDeLista({ lista, lider, propio, marca, acceso, alCambiar, 
             <span className={`estado ${abierta ? 'abierto' : 'baja'}`}>{abierta ? 'Abierto' : 'Cerrado'}</span>
             {abierta ? `Recibe registros hasta el ${fechaLarga(lista.cierra).toLowerCase()}.` : 'Nadie puede registrarse con el QR. Elige una fecha futura para abrirlo.'}
           </p>
-          <div className="fila">
+          {acceso.editar && <div className="fila">
             <label>Fecha y hora de cierre
               <input type="datetime-local" required value={cierra} onChange={(e) => setCierra(e.target.value)} />
             </label>
             <button className="boton" disabled={guardando}>{guardando ? 'Guardando…' : abierta ? 'Cambiar fecha' : 'Abrir registro'}</button>
             {abierta && <button type="button" className="boton-claro" disabled={guardando} onClick={() => guardar(new Date().toISOString())}>Cerrar ahora</button>}
-          </div>
+          </div>}
           <p className="nota">El QR es siempre el mismo: puedes cambiar la fecha las veces que quieras sin volver a imprimirlo.</p>
         </form>
       )}

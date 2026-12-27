@@ -1,4 +1,4 @@
-/** Administradores: entran con su cuenta de Google y ven todo. */
+/** Usuarios del panel: entran con su cuenta de Google. Lo que puede hacer cada uno está en Permisos.js. */
 
 /** Dueño de la hoja. Nadie le quita el acceso desde el panel. */
 function esPropietario(fila) {
@@ -9,17 +9,25 @@ function correoDeFila(fila) {
   return String(fila.correo).toLowerCase();
 }
 
-function administradorParaPanel(fila) {
+function administradorParaPanel(fila, lideres) {
   return {
     correo: correoDeFila(fila),
     nombre: fila.nombre,
     activo: String(fila.activo).toLowerCase() === 'si',
     propietario: esPropietario(fila),
+    total: tieneAccesoTotal(fila),
+    permisos: permisosDe(fila),
+    lider: lideres.includes(correoDeFila(fila)),
   };
 }
 
 function listarAdministradores() {
-  return leerFilas('Administradores').map(administradorParaPanel);
+  const lideres = correosDeLideres();
+  return leerFilas('Administradores').map((fila) => administradorParaPanel(fila, lideres));
+}
+
+function correosDeLideres() {
+  return leerFilas('Lideres').filter((fila) => fila.activo === 'si').map(correoDeFila);
 }
 
 /** `datos.anterior` es el correo guardado de quien se edita; vacío crea uno nuevo. */
@@ -30,19 +38,25 @@ function guardarAdministrador(datos, admin) {
     activo: datos.activo === false ? 'no' : 'si',
   };
   if (!correoValido(campos.correo)) throw errorApi('datos_invalidos', 'Escribe el correo de Google con el que entrará.');
+  // Una web anterior no envía los permisos: se conservan los que hay.
+  if (datos.total === true) campos.permisos = ACCESO_TOTAL;
+  else if (datos.total === false) campos.permisos = JSON.stringify(limpiarPermisos(datos.permisos));
   if (campos.nombre.length < 3) throw errorApi('datos_invalidos', 'Escribe el nombre y los apellidos.');
   return conBloqueo(() => {
     const filas = leerConVacias('Administradores');
     const posicion = datos.anterior ? posicionDeAdministrador(filas, datos.anterior) : -1;
     const antes = filas[posicion];
     if (filas.some((fila, i) => i !== posicion && correoDeFila(fila) === campos.correo)) {
-      throw errorApi('ya_registrado', 'Ya hay un administrador con ese correo.');
+      throw errorApi('ya_registrado', 'Ya hay un usuario con ese correo.');
     }
-    if (antes && (campos.activo === 'no' || campos.correo !== datos.anterior)) exigirQueNoSea(antes, admin);
+    const cambiaAcceso = antes && (campos.activo !== String(antes.activo).toLowerCase() || campos.correo !== datos.anterior
+      || (campos.permisos !== undefined && campos.permisos !== String(antes.permisos || '')));
+    if (cambiaAcceso) exigirQueNoSea(antes, admin);
+    sincronizarLider({ correo: campos.correo, anterior: datos.anterior, nombre: campos.nombre, esLider: datos.lider }, admin);
     const fila = Object.assign({}, antes || { creado_por: admin.correo, creado_en: new Date().toISOString() }, campos);
     if (antes) escribirFilas(hoja('Administradores'), posicion + 2, HOJAS.Administradores, [fila]);
     else agregarFila('Administradores', fila);
-    return administradorParaPanel(fila);
+    return administradorParaPanel(fila, correosDeLideres());
   });
 }
 

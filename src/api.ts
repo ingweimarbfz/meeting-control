@@ -272,17 +272,45 @@ export interface ResumenLideres {
   sinContacto: number;
 }
 
-export interface CuentaAdministrador {
+export type Nivel = 'ver' | 'editar';
+
+/** Nivel por módulo; los que no aparecen son sin acceso. */
+export type Permisos = Record<string, Nivel>;
+
+export interface Modulo {
+  clave: string;
+  nombre: string;
+  detalle: string;
+  /** No tiene nada que editar. */
+  soloVer: boolean;
+}
+
+export interface CuentaUsuario {
   correo: string;
   nombre: string;
   activo: boolean;
   /** Dueño de la hoja de datos: su acceso no se puede quitar. */
   propietario: boolean;
+  /** Administrador: entra a todos los módulos, también a los nuevos. */
+  total: boolean;
+  permisos: Permisos;
+  /** La misma cuenta también es líder. */
+  lider: boolean;
 }
 
-export interface Administrador {
+export type DatosUsuario = Omit<CuentaUsuario, 'propietario'> & { anterior?: string };
+
+export interface Identificado {
   correo: string;
   nombre: string;
+}
+
+/** Quien entró al panel. */
+export interface Administrador extends Identificado {
+  total: boolean;
+  permisos: Permisos;
+  /** Sus datos de líder, si también lo es. */
+  lider: PerfilLider | null;
 }
 
 export class ErrorApi extends Error {
@@ -316,14 +344,15 @@ export const api = {
   registrar: (registro: Registro, token?: string) => pedir<Recibo>('asistencia.registrar', registro, token),
   verLista: (codigo: string) => pedir<ListaPublica>('lista.ver', { codigo }),
   registrarEnLista: (datos: Persona & Territorio & { id: string; codigo: string }) => pedir<{ hora: string }>('lista.registrar', datos),
-  verMesa: (token: string) => pedir<Administrador>('mesa.ver', {}, token),
+  verMesa: (token: string) => pedir<Identificado>('mesa.ver', {}, token),
   verSesion: (token: string) => pedir<Administrador>('sesion.ver', {}, token),
-  listarAdministradores: (token: string) => pedir<CuentaAdministrador[]>('administradores.listar', {}, token),
-  guardarAdministrador: (datos: { anterior?: string; correo: string; nombre: string; activo: boolean }, token: string) =>
-    pedir<CuentaAdministrador>('administradores.guardar', datos, token),
-  eliminarAdministrador: (correo: string, token: string) => pedir<{ correo: string }>('administradores.eliminar', { correo }, token),
+  listarModulos: (token: string) => pedir<Modulo[]>('usuarios.modulos', {}, token),
+  listarUsuarios: (token: string) => pedir<CuentaUsuario[]>('administradores.listar', {}, token),
+  guardarUsuario: (datos: DatosUsuario, token: string) =>
+    pedir<CuentaUsuario>('administradores.guardar', datos, token),
+  eliminarUsuario: (correo: string, token: string) => pedir<{ correo: string }>('administradores.eliminar', { correo }, token),
   // El correo sale del Gmail dueño de la hoja; `sitio` es la dirección de esta web.
-  invitarAdministrador: (correo: string, token: string) => pedir<{ correo: string }>('administradores.invitar', { correo, sitio: SITIO }, token),
+  invitarUsuario: (correo: string, token: string) => pedir<{ correo: string }>('administradores.invitar', { correo, sitio: SITIO }, token),
   invitarLider: (id: string, token: string) => pedir<{ correo: string }>('lideres.invitar', { id, sitio: SITIO }, token),
   verPanel: (desde: string, token: string) => pedir<Panel>('panel.ver', { desde }, token),
   listarEventos: (token: string) => pedir<Evento[]>('eventos.listar', {}, token),
@@ -335,6 +364,7 @@ export const api = {
   verFoto: (id: string, token: string) => pedir<{ foto: string }>('asistentes.foto', { id }, token),
   eliminarAsistente: (id: string, token: string) => pedir<{ id: string }>('asistentes.eliminar', { id }, token),
   listarLideres: (token: string) => pedir<Lider[]>('lideres.listar', {}, token),
+  listarSectores: (token: string) => pedir<string[]>('lideres.sectores', {}, token),
   guardarLider: (datos: DatosLider & { id?: string; correo: string; activo: boolean }, token: string) => pedir<Lider>('lideres.guardar', datos, token),
   eliminarLider: (id: string, token: string) => pedir<{ id: string }>('lideres.eliminar', { id }, token),
   verLider: (token: string) => pedir<PerfilLider>('lider.ver', {}, token),

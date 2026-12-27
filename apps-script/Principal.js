@@ -2,7 +2,8 @@
  * Entrada del servidor. La web envía { accion, datos, token } y recibe
  * { ok: true, datos } o { ok: false, error: { codigo, mensaje } }.
  *
- * Toda acción que no esté marcada como pública o de líder exige un administrador.
+ * Toda acción que no esté marcada como pública o de líder exige entrar al panel con permiso para
+ * su módulo; `basica` basta con entrar. Los módulos están en Permisos.js.
  */
 const ACCIONES = {
   'configuracion.ver': { publica: true, ejecutar: () => verConfiguracion() },
@@ -12,31 +13,34 @@ const ACCIONES = {
   'mesa.ver': { publica: true, ejecutar: (_datos, _admin, token) => exigirMesa(token) },
   'lista.ver': { publica: true, ejecutar: (datos) => verListaPublica(datos.codigo) },
   'lista.registrar': { publica: true, ejecutar: (datos) => registrarEnLista(datos) },
-  'sesion.ver': { ejecutar: (_datos, admin) => admin },
-  'panel.ver': { ejecutar: (datos) => verPanel(datos) },
-  'eventos.listar': { ejecutar: () => listarEventos() },
-  'eventos.guardar': { ejecutar: (datos, admin) => guardarEvento(datos, admin) },
-  'eventos.cerrar': { ejecutar: (datos) => cerrarEvento(datos.id) },
-  'asistentes.listar': { ejecutar: (datos) => listarAsistentes(datos.eventoId) },
-  'asistentes.foto': { ejecutar: (datos) => verFoto(datos.id) },
-  'asistentes.agregar': { ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
-  'asistentes.eliminar': { ejecutar: (datos) => eliminarAsistente(datos.id) },
+  'sesion.ver': { basica: true, ejecutar: (_datos, admin) => verSesion(admin) },
+  'panel.ver': { modulo: 'dashboard', nivel: 'ver', ejecutar: (datos) => verPanel(datos) },
+  'eventos.listar': { modulo: ['eventos', 'asistentes'], nivel: 'ver', ejecutar: () => listarEventos() },
+  'eventos.guardar': { modulo: 'eventos', nivel: 'editar', ejecutar: (datos, admin) => guardarEvento(datos, admin) },
+  'eventos.cerrar': { modulo: 'eventos', nivel: 'editar', ejecutar: (datos) => cerrarEvento(datos.id) },
+  'asistentes.listar': { modulo: 'asistentes', nivel: 'ver', ejecutar: (datos) => listarAsistentes(datos.eventoId) },
+  'asistentes.foto': { modulo: 'asistentes', nivel: 'ver', ejecutar: (datos) => verFoto(datos.id) },
+  'asistentes.agregar': { modulo: 'asistentes', nivel: 'editar', ejecutar: (datos, admin) => agregarAsistente(datos, admin) },
+  'asistentes.eliminar': { modulo: 'asistentes', nivel: 'editar', ejecutar: (datos) => eliminarAsistente(datos.id) },
+  // Sin módulo: repartir permisos es solo para quien tiene acceso total.
+  'usuarios.modulos': { ejecutar: () => listarModulos() },
   'administradores.listar': { ejecutar: () => listarAdministradores() },
   'administradores.guardar': { ejecutar: (datos, admin) => guardarAdministrador(datos, admin) },
   'administradores.eliminar': { ejecutar: (datos, admin) => eliminarAdministrador(datos.correo, admin) },
   'administradores.invitar': { ejecutar: (datos) => invitarAdministrador(datos) },
-  'lideres.listar': { ejecutar: () => listarLideres() },
-  'lideres.guardar': { ejecutar: (datos, admin) => guardarLider(datos, admin) },
-  'lideres.eliminar': { ejecutar: (datos) => eliminarLider(datos.id) },
-  'lideres.invitar': { ejecutar: (datos) => invitarLider(datos) },
-  'lideres.panel': { ejecutar: () => verPanelLideres() },
-  'lideres.repetidas': { ejecutar: () => verRepetidas() },
-  'avisos.ver': { ejecutar: () => verAvisos() },
-  'listados.ver': { ejecutar: () => verListados() },
-  'listas.guardar': { ejecutar: (datos) => guardarLista(datos) },
-  'listas.eliminar': { ejecutar: (datos) => eliminarLista(datos.id) },
-  'personas.guardar': { ejecutar: (datos) => guardarPersona(datos) },
-  'personas.eliminar': { ejecutar: (datos) => eliminarPersona(datos.id) },
+  'lideres.listar': { modulo: 'lideres', nivel: 'ver', ejecutar: () => listarLideres() },
+  'lideres.sectores': { modulo: 'lideres', nivel: 'ver', ejecutar: () => listaDeSectores(configuracionVigente()) },
+  'lideres.guardar': { modulo: 'lideres', nivel: 'editar', ejecutar: (datos, admin) => guardarLider(datos, admin) },
+  'lideres.eliminar': { modulo: 'lideres', nivel: 'editar', ejecutar: (datos) => eliminarLider(datos.id) },
+  'lideres.invitar': { modulo: 'lideres', nivel: 'editar', ejecutar: (datos) => invitarLider(datos) },
+  'lideres.panel': { modulo: 'resumen-lideres', nivel: 'ver', ejecutar: () => verPanelLideres() },
+  'lideres.repetidas': { modulo: 'resumen-lideres', nivel: 'ver', ejecutar: () => verRepetidas() },
+  'avisos.ver': { modulo: 'resumen-lideres', nivel: 'ver', ejecutar: () => verAvisos() },
+  'listados.ver': { modulo: 'listados', nivel: 'ver', ejecutar: () => verListados() },
+  'listas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => guardarLista(datos) },
+  'listas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarLista(datos.id) },
+  'personas.guardar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => guardarPersona(datos) },
+  'personas.eliminar': { modulo: 'listados', nivel: 'editar', ejecutar: (datos) => eliminarPersona(datos.id) },
   // Un líder solo alcanza sus propias listas: siempre se filtra por la fila de quien entró.
   'lider.ver': { deLider: true, ejecutar: (_datos, lider) => verLider(lider) },
   'lider.perfil': { deLider: true, ejecutar: (datos, lider) => guardarPerfil(datos, lider) },
@@ -48,8 +52,8 @@ const ACCIONES = {
   'lider.eliminarLista': { deLider: true, ejecutar: (datos, lider) => eliminarLista(datos.id, lider) },
   'lider.guardarPersona': { deLider: true, ejecutar: (datos, lider) => guardarPersona(datos, lider) },
   'lider.eliminarPersona': { deLider: true, ejecutar: (datos, lider) => eliminarPersona(datos.id, lider) },
-  'configuracion.completa': { ejecutar: () => leerConfiguracion() },
-  'configuracion.guardar': { ejecutar: (datos) => guardarConfiguracion(datos) },
+  'configuracion.completa': { modulo: 'configuracion', nivel: 'ver', ejecutar: () => leerConfiguracion() },
+  'configuracion.guardar': { modulo: 'configuracion', nivel: 'editar', ejecutar: (datos) => guardarConfiguracion(datos) },
 };
 
 function doPost(e) {
@@ -60,6 +64,7 @@ function doPost(e) {
       : null;
     if (!accion) throw errorApi('accion_desconocida', 'La acción solicitada no existe.');
     const usuario = accion.publica === true ? null : (accion.deLider === true ? exigirLider : exigirAdministrador)(solicitud.token);
+    if (!accion.publica && !accion.deLider) exigirPermiso(usuario, accion);
     return responder({ ok: true, datos: accion.ejecutar(solicitud.datos || {}, usuario, solicitud.token) });
   } catch (error) {
     if (error.codigo) {

@@ -14,15 +14,14 @@ export function Lider({ seccion, marca }: { seccion?: string; marca: Configuraci
   return (
     <Marco<PerfilLider>
       base="lider"
-      rol="Líder"
+      rol={() => 'Líder'}
       titulo="Acceso de líderes"
       texto="Entra con la cuenta de Google que registró el administrador."
-      menu={MENU}
+      menu={() => MENU}
       seccion={seccion}
       marca={marca}
       entrar={api.verLider}
-      consultarAvisos={(token) => api.verAvisos(true, token)}
-      destinos={{ repetida: '#/lider/resumen/repetidas', nueva: '#/lider/listado' }}
+      avisos={() => ({ consultar: (token) => api.verAvisos(true, token), destinos: { repetida: '#/lider/resumen/repetidas', nueva: '#/lider/listado' } })}
     >
       {(acceso, lider, actual, cambiar) => {
         // Sin sus datos completos no puede agregar personas.

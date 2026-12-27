@@ -25,7 +25,7 @@ const HOJAS = {
   ],
   Listas: ['id', 'lider_id', 'nombre', 'departamento', 'ciudad', 'zona_tipo', 'zona_nombre', 'creado_en', 'codigo', 'cierra'],
   Configuracion: ['clave', 'valor'],
-  Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en'],
+  Administradores: ['correo', 'nombre', 'activo', 'creado_por', 'creado_en', 'permisos'],
 };
 
 function propiedad(nombre) {

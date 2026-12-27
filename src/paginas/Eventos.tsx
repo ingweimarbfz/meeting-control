@@ -12,7 +12,7 @@ import { Mapa } from './Mapa';
 
 export const ESTADOS: Record<EstadoEvento, string> = { programado: 'Programado', abierto: 'Abierto', cerrado: 'Cerrado' };
 
-export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracion }) {
+export function Eventos({ acceso, marca, verAsistentes }: { acceso: Acceso; marca: Configuracion; verAsistentes: boolean }) {
   const [eventos, setEventos] = useState<Evento[]>();
   const [vista, setVista] = useState<{ tipo: 'editar'; evento?: Evento } | { tipo: 'qr'; evento: Evento }>();
   const [error, setError] = useState('');
@@ -63,7 +63,7 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
           <h1>Eventos</h1>
           <p>Crea el evento, imprime el QR y ponlo a la vista durante la reunión.</p>
         </div>
-        <button className="boton" onClick={() => setVista({ tipo: 'editar' })}><MdAdd />Nuevo evento</button>
+        {acceso.editar && <button className="boton" onClick={() => setVista({ tipo: 'editar' })}><MdAdd />Nuevo evento</button>}
       </div>
       <p role="alert" className="aviso error">{error}</p>
       {!eventos && !error && <p className="cargando">Cargando eventos…</p>}
@@ -84,10 +84,10 @@ export function Eventos({ acceso, marca }: { acceso: Acceso; marca: Configuracio
                   <td><strong>{evento.asistentes}</strong></td>
                   <td className="acciones">
                     <div>
-                      <a className="boton-icono" title="Ver asistentes" aria-label={`Ver asistentes de ${evento.nombre}`} href={`#/admin/asistentes/${evento.id}`}><MdGroups /></a>
+                      {verAsistentes && <a className="boton-icono" title="Ver asistentes" aria-label={`Ver asistentes de ${evento.nombre}`} href={`#/admin/asistentes/${evento.id}`}><MdGroups /></a>}
                       <button className="boton-icono" title="Ver QR" aria-label={`Ver QR de ${evento.nombre}`} onClick={() => setVista({ tipo: 'qr', evento })}><MdQrCode /></button>
-                      <button className="boton-icono" title="Editar" aria-label={`Editar ${evento.nombre}`} onClick={() => setVista({ tipo: 'editar', evento })}><MdEdit /></button>
-                      {evento.estado === 'abierto' && <button className="boton-icono peligro" title="Cerrar registro" aria-label={`Cerrar registro de ${evento.nombre}`} onClick={() => setPorCerrar(evento)}><MdLock /></button>}
+                      {acceso.editar && <button className="boton-icono" title="Editar" aria-label={`Editar ${evento.nombre}`} onClick={() => setVista({ tipo: 'editar', evento })}><MdEdit /></button>}
+                      {acceso.editar && evento.estado === 'abierto' && <button className="boton-icono peligro" title="Cerrar registro" aria-label={`Cerrar registro de ${evento.nombre}`} onClick={() => setPorCerrar(evento)}><MdLock /></button>}
                     </div>
                   </td>
                 </tr>
@@ -233,7 +233,7 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
             {marca.usarFoto && (
               <label className="interruptor">
                 <input type="checkbox" role="switch" checked={datos.pideFoto} onChange={(e) => cambiar({ pideFoto: e.target.checked })} />
-                <span><strong>Fotografía</strong><small>Cada persona se toma una foto. Solo la ven los administradores.</small></span>
+                <span><strong>Fotografía</strong><small>Cada persona se toma una foto. Solo la ve quien tenga permiso en Asistentes.</small></span>
               </label>
             )}
           </fieldset>
