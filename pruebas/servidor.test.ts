@@ -27,7 +27,7 @@ const valida = {
 
 describe('instalar', () => {
   it('crea las pestañas y deja a quien instala como administrador', () => {
-    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores', 'Requisitos', 'Cargos', 'Jefes', 'Personal']);
+    expect([...servidor.hojas.keys()]).toEqual(['Eventos', 'Asistentes', 'Lideres', 'Personas', 'Listas', 'Configuracion', 'Administradores', 'Requisitos', 'Cargos', 'Jefes', 'Personal', 'Contratos', 'Soportes']);
     expect(servidor.hojas.get('Administradores')!.filas[1]).toEqual([DUENO, '', 'si', '', '', '', '']);
   });
   it('agrega las columnas nuevas y cambia el color inicial anterior sin perder datos', () => {
@@ -1109,6 +1109,128 @@ describe('talento humano', () => {
     expect(repetida.error.mensaje).not.toContain(ajena.apellidos);
     expect(codigoDe(servidor.pedir('personal.eliminar', { id: suya.id }, ana()))).toBe('sin_permiso');
     expect(codigoDe(servidor.pedir('cargos.ver', {}, ana()))).toBe('sin_permiso');
+  });
+  describe('contratos y soportes', () => {
+    const PDF = { tipo: 'application/pdf', contenido: Buffer.from('%PDF-1.4 ejemplo').toString('base64') };
+    const dia = (dias: number) => new Date(Date.now() - 5 * 3600000 + dias * 86400000).toISOString().slice(0, 10);
+    const conPersona = () => {
+      const catalogo = preparar();
+      return { ...catalogo, persona: guardar(ficha(catalogo.cargo.id, catalogo.norte.id)).datos };
+    };
+    const contrato = (personaId: string, cambios = {}, token = admin()) =>
+      servidor.pedir('contratos.guardar', { personaId, tipo: 'Prestación de servicios', inicia: dia(-60), termina: dia(60), ...cambios }, token);
+    const soporte = (personaId: string, cambios = {}, token = admin()) =>
+      servidor.pedir('soportes.guardar', { personaId, nombre: 'Curso de archivo', seccion: 'Estudios', archivo: PDF, ...cambios }, token);
+    const requisito = (nombre: string) => servidor.pedir('cargos.ver', {}, admin()).datos.requisitos.find((r: { nombre: string }) => r.nombre.startsWith(nombre));
+    const guardados = () => [...servidor.drive.values()].filter((a) => a.parents && !a.trashed);
+
+    it.each([
+      ['en curso', [[-60, 60]], 'vigente'], ['termina hoy', [[-60, 0]], 'por_vencer'], ['terminó ayer', [[-60, -1]], 'vencido'],
+      ['a 30 días', [[-60, 30]], 'por_vencer'], ['a 31 días', [[-60, 31]], 'vigente'], ['solo futuro', [[5, 60]], 'por_iniciar'],
+      ['por terminar y ya renovado', [[-60, 10], [11, 90]], 'vigente'], ['por terminar y renovado con pausa', [[-60, 10], [20, 90]], 'por_vencer'],
+      ['uno vencido y uno en curso', [[-10, -1], [-60, 60]], 'vigente'],
+    ])('estado del contrato: %s', (_caso, fechas, estado) => {
+      const { persona } = conPersona();
+      expect(persona.contrato.estado).toBe('sin_contrato');
+      const respuestas = fechas.map(([inicia, termina]) => contrato(persona.id, { inicia: dia(inicia), termina: dia(termina) }).datos);
+      expect(respuestas.at(-1).contrato.estado).toBe(estado);
+    });
+    it('un contrato a término indefinido no exige fin, los demás sí', () => {
+      const { persona, cargo } = conPersona();
+      const { contratos } = contrato(persona.id, { tipo: 'Término indefinido', termina: '' }).datos;
+      expect(contratos[0]).toMatchObject({ estado: 'vigente', termina: '', cargo: cargo.nombre, conArchivo: false });
+      for (const cambios of [{ termina: '' }, { termina: dia(-90) }, { inicia: '' }, { tipo: 'Otro inventado' }, { horas: 200 }, { inicia: '2026-02-30' }]) {
+        expect(codigoDe(contrato(persona.id, cambios))).toBe('datos_invalidos');
+      }
+    });
+    it('el soporte va a la carpeta privada y se puede volver a ver', () => {
+      const { persona } = conPersona();
+      const { soportes } = soporte(persona.id).datos;
+      expect(guardados()).toMatchObject([{ name: `${persona.documento} - Curso de archivo.pdf`, parents: ['drive-1'] }]);
+      expect(JSON.stringify(soportes)).not.toContain('drive-');
+      expect(servidor.pedir('soportes.archivo', { personaId: persona.id, id: soportes[0].id }, admin()).datos).toEqual(PDF);
+    });
+    it.each([
+      ['sin archivo', { archivo: undefined }], ['otro formato', { archivo: { tipo: 'text/html', contenido: 'PGI+' } }],
+      ['un formato que no corresponde', { archivo: { tipo: 'application/pdf', contenido: 'PGI+' } }],
+      ['muy pesado', { archivo: { ...PDF, contenido: PDF.contenido.padEnd(7000000, 'A') } }],
+      ['expedición futura', { expedido: '2999-01-01' }], ['vence antes de expedirse', { expedido: '2026-02-01', vence: '2026-01-01' }],
+      ['sección inventada', { seccion: 'x' }], ['sin nombre', { nombre: '' }], ['requisito inventado', { requisitoId: 'x' }],
+    ])('rechaza un soporte: %s', (_caso, cambios) => {
+      const { persona } = conPersona();
+      expect(codigoDe(soporte(persona.id, cambios))).toBe('datos_invalidos');
+      expect(guardados()).toEqual([]);
+    });
+    it('el cumplimiento sube con cada requisito y baja cuando vence', () => {
+      const { persona } = conPersona();
+      const { obligatorios, porcentaje } = persona.cumplimiento;
+      expect([obligatorios, porcentaje]).toEqual([11, 0]);
+      const estadoDe = (p: typeof persona, id: string) => p.cumplimiento.requisitos.find((r: { id: string }) => r.id === id).estado;
+      const rut = requisito('RUT');
+      const fiscales = requisito('Antecedentes fiscales');
+      soporte(persona.id, { requisitoId: rut.id });
+      expect(codigoDe(soporte(persona.id, { requisitoId: fiscales.id }))).toBe('datos_invalidos');
+      const vencido = soporte(persona.id, { requisitoId: fiscales.id, expedido: dia(-200) }).datos;
+      expect([estadoDe(vencido, rut.id), estadoDe(vencido, fiscales.id), vencido.cumplimiento.cumplidos]).toEqual(['vigente', 'vencido', 1]);
+      const renovado = soporte(persona.id, { requisitoId: fiscales.id, expedido: dia(0) }).datos;
+      expect([estadoDe(renovado, fiscales.id), renovado.cumplimiento.cumplidos]).toEqual(['vigente', 2]);
+      expect(renovado.soportes.filter((s: { reemplazado: boolean }) => s.reemplazado)).toHaveLength(1);
+      expect(codigoDe(servidor.pedir('requisitos.eliminar', { id: rut.id }, admin()))).toBe('en_uso');
+    });
+    it('calcula el vencimiento por meses sin pasarse de mes', () => {
+      const { persona } = conPersona();
+      const { id } = crear('requisitos.guardar', { nombre: 'Curso corto', seccion: 'Estudios', meses: 1, todos: true });
+      expect(soporte(persona.id, { requisitoId: id, expedido: '2026-01-31' }).datos.soportes[0].vence).toBe('2026-02-28');
+    });
+    it('al reemplazar o eliminar, el archivo anterior va a la papelera', () => {
+      const { persona } = conPersona();
+      const { id } = soporte(persona.id).datos.soportes[0];
+      const verificar = () => servidor.pedir('soportes.verificar', { personaId: persona.id, id, verificado: true }, admin()).datos.soportes[0];
+      expect(verificar().verificadoPor).toBe(DUENO);
+      expect(soporte(persona.id, { id, archivo: undefined, notas: 'Corregido' }).datos.soportes[0]).toMatchObject({ notas: 'Corregido', verificadoPor: '' });
+      expect(guardados()).toHaveLength(1);
+      soporte(persona.id, { id });
+      expect(guardados()).toHaveLength(1);
+      expect(servidor.pedir('soportes.eliminar', { personaId: persona.id, id }, admin()).datos.soportes).toEqual([]);
+      expect(guardados()).toEqual([]);
+    });
+    it('borrar la hoja de vida borra sus contratos, sus soportes y sus archivos, y nada más', () => {
+      const { persona, cargo, norte } = conPersona();
+      const otra = guardar(ficha(cargo.id, norte.id)).datos;
+      soporte(persona.id); soporte(persona.id); contrato(persona.id, { archivo: PDF }); soporte(otra.id);
+      expect(guardados()).toHaveLength(4);
+      servidor.pedir('personal.eliminar', { id: persona.id }, admin());
+      expect(guardados()).toHaveLength(1);
+      const { personas } = servidor.pedir('personal.ver', {}, admin()).datos;
+      expect(personas.map((p: { soportes: unknown[] }) => p.soportes.length)).toEqual([1]);
+    });
+    it('nadie alcanza los archivos de otro equipo, y solo ver no permite cambiarlos', () => {
+      const { persona, cargo, norte, sur } = conPersona();
+      const ajena = guardar(ficha(cargo.id, sur.id)).datos;
+      const suyo = soporte(persona.id).datos.soportes[0];
+      const deOtro = soporte(ajena.id).datos.soportes[0];
+      const pedir = (accion: string, datos: object) => servidor.pedir(accion, datos, ana());
+      autorizar('ver', [norte.id]);
+      expect(pedir('soportes.archivo', { personaId: persona.id, id: suyo.id }).ok).toBe(true);
+      expect(codigoDe(pedir('soportes.archivo', { personaId: ajena.id, id: deOtro.id }))).toBe('no_existe');
+      expect(codigoDe(pedir('soportes.archivo', { personaId: persona.id, id: deOtro.id }))).toBe('no_existe');
+      for (const accion of ['soportes.guardar', 'soportes.eliminar', 'soportes.verificar', 'contratos.guardar', 'contratos.eliminar']) {
+        expect(codigoDe(pedir(accion, { personaId: persona.id, id: suyo.id }))).toBe('sin_permiso');
+      }
+      autorizar('editar', [norte.id], { anterior: 'ana@gmail.com' });
+      expect(soporte(persona.id, {}, ana()).ok).toBe(true);
+      expect(codigoDe(soporte(ajena.id, {}, ana()))).toBe('no_existe');
+      expect(codigoDe(contrato(ajena.id, {}, ana()))).toBe('no_existe');
+      expect(codigoDe(pedir('soportes.eliminar', { personaId: persona.id, id: deOtro.id }))).toBe('no_existe');
+      expect(codigoDe(pedir('soportes.verificar', { personaId: ajena.id, id: deOtro.id, verificado: true }))).toBe('no_existe');
+      expect(guardados()).toHaveLength(3);
+    });
+    it('si alguien borra la carpeta del Drive, se crea otra', () => {
+      const { persona } = conPersona();
+      servidor.drive.get('drive-1')!.trashed = true;
+      soporte(persona.id);
+      expect(guardados()[0].parents).toEqual(['drive-2']);
+    });
   });
   it('una web anterior no cambia los equipos al editar al usuario', () => {
     const { norte } = preparar();

@@ -131,6 +131,7 @@ Control del personal vinculado, con los permisos de «Usuarios y permisos».
 
 1. En **Cargos y requisitos** se crean los cargos, los requisitos y los jefes. Un requisito se exige a todo el personal o solo a los cargos que lo marquen, como obligatorio u opcional. Hay requisitos iniciales que se pueden cambiar o borrar.
 2. En **Hojas de vida** se registra a cada persona con su cargo y su jefe.
+3. Al abrir una hoja de vida se cargan sus **contratos** y los **soportes** de cada requisito, en PDF, JPG o PNG de hasta 5 MB.
 
 - **Solo ver** o **ver y editar:** un administrador lo decide para cada usuario, y también si alcanza todo el personal o solo los equipos de ciertos jefes. Sin elegir equipos no ve a nadie. El servidor lo comprueba en cada solicitud.
 - Crear un jefe no le da acceso: se le autoriza como a cualquier usuario.
@@ -138,7 +139,16 @@ Control del personal vinculado, con los permisos de «Usuarios y permisos».
 - Un cargo o un jefe con personas no se puede borrar; al desactivarlo deja de asignarse a personas nuevas.
 - La hoja guarda quién hizo el último cambio y cuándo.
 
-Al actualizar desde una versión sin Talento Humano, ejecuta `instalar` **antes** de crear la versión nueva.
+### Contratos y soportes
+
+- Un contrato o un soporte está **por vencer** cuando le quedan 30 días o menos, y vale hasta el día del vencimiento inclusive.
+- El vencimiento de un soporte se calcula con la vigencia del requisito, o se escribe a mano.
+- De cada requisito solo cuenta el soporte más reciente; los anteriores se conservan. El porcentaje mide los requisitos obligatorios que tienen un soporte sin vencer.
+- **Verificado** deja constancia de quién lo comparó con el original. Al corregir el soporte se quita.
+- Los archivos quedan en la carpeta privada «Talento Humano: contratos y soportes» del Drive de la cuenta dueña y ocupan su espacio. No la compartas: la aplicación los entrega solo a quien alcanza el equipo de la persona. Lo que se reemplaza o se elimina pasa 30 días en la papelera.
+- El permiso de Drive que se pide solo alcanza los archivos que crea esta aplicación.
+
+Al actualizar desde una versión sin contratos ni soportes, reemplaza también `appsscript.json` y ejecuta `instalar` para aceptar el permiso de Drive **antes** de crear la versión nueva; sin él, el servidor deja de responder.
 
 ## Usuarios y permisos
 

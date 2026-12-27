@@ -48,6 +48,13 @@ const ACCIONES = {
   'personal.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarTrabajador(datos, usuario) },
   // Sin módulo: borrar una hoja de vida es solo para quien tiene acceso total.
   'personal.eliminar': { ejecutar: (datos) => eliminarTrabajador(datos.id) },
+  'contratos.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarContrato(datos, usuario) },
+  'contratos.eliminar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => eliminarConArchivo('Contratos', datos, usuario) },
+  'contratos.archivo': { modulo: 'personal', nivel: 'ver', ejecutar: (datos, usuario) => verArchivo('Contratos', datos, usuario) },
+  'soportes.guardar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => guardarSoporte(datos, usuario) },
+  'soportes.eliminar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => eliminarConArchivo('Soportes', datos, usuario) },
+  'soportes.verificar': { modulo: 'personal', nivel: 'editar', ejecutar: (datos, usuario) => verificarSoporte(datos, usuario) },
+  'soportes.archivo': { modulo: 'personal', nivel: 'ver', ejecutar: (datos, usuario) => verArchivo('Soportes', datos, usuario) },
   'cargos.ver': { modulo: 'cargos', nivel: 'ver', ejecutar: () => verCargos() },
   'cargos.guardar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos, usuario) => guardarCargo(datos, usuario) },
   'cargos.eliminar': { modulo: 'cargos', nivel: 'editar', ejecutar: (datos) => eliminarCargo(datos.id) },

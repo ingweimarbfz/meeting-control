@@ -37,6 +37,15 @@ const HOJAS = {
     'emergencia_nombre', 'emergencia_celular', 'notas', 'autorizado_en',
     'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en',
   ],
+  Contratos: [
+    'id', 'persona_id', 'tipo', 'numero', 'inicia', 'termina', 'horas', 'cargo', 'notas', 'archivo_id', 'archivo_tipo',
+    'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en',
+  ],
+  Soportes: [
+    'id', 'persona_id', 'requisito_id', 'nombre', 'seccion', 'entidad', 'expedido', 'vence', 'horas', 'notas',
+    'archivo_id', 'archivo_tipo', 'verificado_por', 'verificado_en',
+    'creado_por', 'creado_en', 'actualizado_por', 'actualizado_en',
+  ],
 };
 
 function propiedad(nombre) {

@@ -58,6 +58,13 @@ export function crearServidor() {
   const correos: Correo[] = [];
   /** Libros de fotografías, por id. */
   const librosDeFotos = new Map<string, Hoja>();
+  /** Archivos y carpetas de Drive, por id. */
+  const drive = new Map<string, { name: string; parents?: string[]; bytes: number[]; trashed: boolean }>();
+  const enDrive = (id: string) => {
+    const archivo = drive.get(id);
+    if (!archivo) throw new Error('File not found');
+    return archivo;
+  };
   const abrir = (id: string) => {
     if (id === 'libro') return libro;
     const hojaFotos = librosDeFotos.get(id);
@@ -96,7 +103,24 @@ export function crearServidor() {
       flush() {},
     },
     Session: { getEffectiveUser: () => ({ getEmail: () => DUENO }) },
-    UrlFetchApp: { fetch: () => { estado.consultasDeLlaves++; return { getContentText: () => jwks }; } },
+    UrlFetchApp: { fetch: (url: string) => {
+      if (url.includes('/drive/')) {
+        const archivo = drive.get(url.match(/files\/([^?]+)/)![1]);
+        return { getResponseCode: () => (archivo ? 200 : 404), getContent: () => archivo!.bytes };
+      }
+      estado.consultasDeLlaves++;
+      return { getContentText: () => jwks };
+    } },
+    ScriptApp: { getOAuthToken: () => 'token' },
+    Drive: { Files: {
+      create: ({ name, parents }: { name: string; parents?: string[] }, blob: { bytes: number[] } | null) => {
+        const id = `drive-${drive.size + 1}`;
+        drive.set(id, { name, parents, bytes: blob?.bytes ?? [], trashed: false });
+        return { id };
+      },
+      get: enDrive,
+      update: (cambios: { trashed: boolean }, id: string) => Object.assign(enDrive(id), cambios),
+    } },
     MailApp: {
       getRemainingDailyQuota: () => estado.cupoDeCorreos,
       sendEmail: (correo: Correo) => {
@@ -106,6 +130,7 @@ export function crearServidor() {
     },
     Utilities: {
       base64Decode: (texto: string) => conSigno(Buffer.from(texto, 'base64')),
+      base64Encode: (bytes: number[]) => Buffer.from(bytes).toString('base64'),
       DigestAlgorithm: { SHA_256: 'sha256' },
       computeDigest: (_a: string, texto: string) => conSigno(createHash('sha256').update(texto).digest()),
       base64DecodeWebSafe: (texto: string) => conSigno(Buffer.from(texto, 'base64url')),
@@ -131,6 +156,7 @@ export function crearServidor() {
     correos,
     hojas,
     librosDeFotos,
+    drive,
     instalar: servidor.instalar,
     cache,
     recibir,

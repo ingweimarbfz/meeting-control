@@ -57,14 +57,18 @@ function trabajadorParaPanel(fila) {
 
 /** Las personas, los jefes que alcanza este usuario y los cargos y requisitos para mostrarlas. */
 function verPersonal(usuario) {
+  const vinculacion = leerVinculacion();
   return {
     niveles: NIVELES_EDUCATIVOS,
-    requisitos: leerFilas('Requisitos').map(requisitoParaPanel),
+    secciones: SECCIONES_REQUISITO,
+    tiposContrato: TIPOS_DE_CONTRATO.map(([grupo, nombre, exigeFin]) => ({ grupo, nombre, exigeFin })),
+    megasMaximas: MEGAS_MAXIMAS,
+    requisitos: vinculacion.requisitos,
     cargos: leerFilas('Cargos').map((fila) => cargoParaPanel(fila)).sort(porNombre),
     jefes: leerFilas('Jefes').filter((fila) => alcanzaEquipo(usuario, fila.id)).map((fila) => jefeParaPanel(fila)).sort(porNombre),
     personas: leerFilas('Personal')
       .filter((fila) => alcanzaEquipo(usuario, fila.jefe_id))
-      .map(trabajadorParaPanel)
+      .map((fila) => trabajadorCompleto(fila, vinculacion))
       .sort((a, b) => a.nombres.localeCompare(b.nombres) || a.apellidos.localeCompare(b.apellidos)),
   };
 }
@@ -93,15 +97,17 @@ function guardarTrabajador(datos, usuario) {
       : Object.assign(campos, { id: Utilities.getUuid(), autorizado_en: ahora, creado_por: usuario.correo, creado_en: ahora });
     if (actual) reemplazarFila('Personal', actual.id, persona);
     else agregarFila('Personal', persona);
-    return trabajadorParaPanel(persona);
+    return trabajadorCompleto(persona, leerVinculacion());
   });
 }
 
 function eliminarTrabajador(id) {
-  return conBloqueo(() => {
+  const archivos = conBloqueo(() => {
     eliminarFila('Personal', id);
-    return { id };
+    return eliminarVinculacion(id);
   });
+  archivos.forEach(descartarArchivo);
+  return { id };
 }
 
 /** Una persona de otro equipo responde igual que una que no existe. */

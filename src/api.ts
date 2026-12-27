@@ -380,19 +380,107 @@ export interface DatosTrabajador extends Territorio {
   notas: string;
 }
 
+export type EstadoSoporte = 'vigente' | 'por_vencer' | 'vencido';
+export type EstadoContrato = EstadoSoporte | 'por_iniciar';
+
+/** Las fechas son AAAA-MM-DD. Sin `termina`, no tiene fin definido. */
+export interface DatosContrato {
+  tipo: string;
+  numero: string;
+  inicia: string;
+  termina: string;
+  /** Horas a la semana. 0: sin definir. */
+  horas: number;
+  notas: string;
+}
+
+export interface Contrato extends DatosContrato {
+  id: string;
+  /** El que tenía la persona cuando se creó. */
+  cargo: string;
+  estado: EstadoContrato;
+  conArchivo: boolean;
+}
+
+/** Con `requisitoId`, el nombre y la sección son los del requisito. */
+export interface DatosSoporte {
+  requisitoId: string;
+  nombre: string;
+  seccion: string;
+  entidad: string;
+  expedido: string;
+  /** Vacío: no vence, o se calcula con la vigencia del requisito. */
+  vence: string;
+  /** Intensidad horaria. 0: no aplica. */
+  horas: number;
+  notas: string;
+}
+
+export interface Soporte extends DatosSoporte {
+  id: string;
+  estado: EstadoSoporte;
+  /** Hay otro más reciente del mismo requisito. */
+  reemplazado: boolean;
+  /** Quién lo comparó con el original; vacío si nadie. */
+  verificadoPor: string;
+  verificadoEn: string;
+}
+
+/** `contenido` va en base64. */
+export interface Archivo {
+  tipo: string;
+  contenido: string;
+}
+
+export interface RequisitoExigido {
+  id: string;
+  nombre: string;
+  seccion: string;
+  meses: number;
+  obligatorio: boolean;
+  estado: EstadoSoporte | 'faltante';
+  soporteId: string;
+}
+
+/** Solo los obligatorios cuentan para el porcentaje. */
+export interface Cumplimiento {
+  requisitos: RequisitoExigido[];
+  obligatorios: number;
+  cumplidos: number;
+  porcentaje: number;
+}
+
 export interface Trabajador extends DatosTrabajador {
   id: string;
+  /** El que está en curso, o el que explica por qué no hay uno. */
+  contrato: { id: string; estado: EstadoContrato | 'sin_contrato'; tipo: string; termina: string };
+  cumplimiento: Cumplimiento;
+  contratos: Contrato[];
+  soportes: Soporte[];
   actualizadoPor: string;
   actualizadoEn: string;
 }
 
 export interface Personal {
   niveles: string[];
+  secciones: string[];
+  tiposContrato: { grupo: string; nombre: string; exigeFin: boolean }[];
+  /** Peso máximo de cada archivo. */
+  megasMaximas: number;
   requisitos: Requisito[];
   cargos: Cargo[];
   /** Solo los que alcanza quien consulta. */
   jefes: Jefe[];
   personas: Trabajador[];
+}
+
+export type Anexo = 'contratos' | 'soportes';
+
+/** Sin `id`, crea uno nuevo. Al corregirlo sin `archivo`, conserva el que tenía. */
+export interface DePersona {
+  personaId: string;
+  id?: string;
+  archivo?: Archivo;
 }
 
 export type Nivel = 'ver' | 'editar';
@@ -510,6 +598,13 @@ export const api = {
   /** `autoriza` solo hace falta al crear. */
   guardarTrabajador: (datos: DatosTrabajador & { id?: string; autoriza?: boolean }, token: string) => pedir<Trabajador>('personal.guardar', datos, token),
   eliminarTrabajador: (id: string, token: string) => pedir<{ id: string }>('personal.eliminar', { id }, token),
+  // Responden la hoja de vida completa, con su cumplimiento al día.
+  guardarContrato: (datos: DatosContrato & DePersona, token: string) => pedir<Trabajador>('contratos.guardar', datos, token),
+  guardarSoporte: (datos: DatosSoporte & DePersona, token: string) => pedir<Trabajador>('soportes.guardar', datos, token),
+  verificarSoporte: (personaId: string, id: string, verificado: boolean, token: string) =>
+    pedir<Trabajador>('soportes.verificar', { personaId, id, verificado }, token),
+  eliminarAnexo: (tipo: Anexo, personaId: string, id: string, token: string) => pedir<Trabajador>(`${tipo}.eliminar`, { personaId, id }, token),
+  verArchivo: (tipo: Anexo, personaId: string, id: string, token: string) => pedir<Archivo>(`${tipo}.archivo`, { personaId, id }, token),
   verCargos: (token: string) => pedir<CatalogoCargos>('cargos.ver', {}, token),
   guardarCargo: (datos: Editable<Cargo>, token: string) => pedir<Cargo>('cargos.guardar', datos, token),
   eliminarCargo: (id: string, token: string) => pedir<{ id: string }>('cargos.eliminar', { id }, token),

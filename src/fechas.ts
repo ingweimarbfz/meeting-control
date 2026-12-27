@@ -15,6 +15,8 @@ export function fechaLarga(iso: string) {
 }
 
 export const fechaCorta = (iso: string) => formatear(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+/** Una fecha AAAA-MM-DD, al mediodía de Colombia para que no cambie de día. */
+export const dia = (fecha: string) => (fecha ? fechaCorta(`${fecha}T12:00:00-05:00`) : '');
 export const hora = (iso: string) => formatear(iso, { hour: 'numeric', minute: '2-digit' });
 export const fechaYHora = (iso: string) => `${fechaCorta(iso)}, ${hora(iso)}`;
 
