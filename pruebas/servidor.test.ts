@@ -34,7 +34,7 @@ describe('instalar', () => {
     eventos.filas = eventos.filas.map((fila) => fila.slice(0, 14));
     servidor.pedir('configuracion.guardar', { ...valida, colorPrincipal: '#0B6068' }, crearToken());
     servidor.instalar();
-    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio']);
+    expect(eventos.filas[0].slice(14)).toEqual(['responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio', 'emoji']);
     const [guardado] = servidor.pedir('eventos.listar', {}, crearToken()).datos;
     expect(guardado).toMatchObject({ nombre: evento.nombre, responsable: '', modoRegistro: '', pideUbicacion: true, pideFoto: false });
     expect(servidor.pedir('configuracion.ver').datos).toMatchObject({ colorPrincipal: '#4F46E5', colorBotones: valida.colorBotones });
@@ -154,7 +154,7 @@ describe('eventos', () => {
     expect(evento.codigoDictado).toBe('0412');
     const { datos } = servidor.pedir('evento.ver', { codigo: ` ${evento.codigo.toLowerCase()} ` });
     expect(datos).toEqual({
-      codigo: evento.codigo, nombre: 'Encuentro', lugar: 'Salón', direccion: 'Calle 5',
+      codigo: evento.codigo, nombre: 'Encuentro', emoji: '', lugar: 'Salón', direccion: 'Calle 5',
       inicia: evento.inicia, termina: evento.termina, estado: 'abierto', pideCodigo: true, pideUbicacion: true, pideFoto: false, medios: [], modo: 'abierto', maximoPorCelular: 0,
     });
   });
@@ -964,10 +964,30 @@ describe('medios de convocatoria', () => {
     respuestas.forEach(([medio, medioDetalle], i) => registrar(codigo, { documento: `500${i}`, medio, medioDetalle }));
     registrar(codigo, { documento: '6000' });
     expect(ver()).toEqual([{
-      id, nombre: expect.any(String), inicia: expect.any(String), asistentes: 7,
+      id, nombre: expect.any(String), emoji: '', inicia: expect.any(String), asistentes: 7,
       medios: { Radio: 2, 'Un líder': 3, Otro: 1 },
       lideres: [{ nombre: 'Rosa María Díaz', registrado: true }, { nombre: 'juan perez', registrado: false }, { nombre: 'Rosa', registrado: false }],
       otros: ['Perifoneo'],
     }]);
+  });
+});
+
+describe('emoji del evento', () => {
+  it('se guarda, sale en el registro y en el panel, y se puede quitar', () => {
+    const evento = crearEvento({ emoji: '👩🏽‍🏫' });
+    expect(evento.emoji).toBe('👩🏽‍🏫');
+    expect(servidor.pedir('evento.ver', { codigo: evento.codigo }).datos.emoji).toBe('👩🏽‍🏫');
+    expect(servidor.pedir('eventos.guardar', { ...evento, emoji: '' }, crearToken()).datos.emoji).toBe('');
+  });
+  it.each(['🎉', '❤️', '🇨🇴', '🍽️', '⭐', ''])('acepta "%s"', (emoji) => {
+    expect(crearEvento({ emoji }).emoji).toBe(emoji);
+  });
+  it.each(['Fiesta', '🎉🎉', '7', '=1+1', '<b>'])('rechaza "%s"', (emoji) => {
+    expect(codigoDe(servidor.pedir('eventos.guardar', nuevoEvento({ emoji }), crearToken()))).toBe('datos_invalidos');
+  });
+  it('una web anterior no lo borra al editar el evento', () => {
+    const { emoji, ...anterior } = crearEvento({ emoji: '🎄' });
+    expect(emoji).toBe('🎄');
+    expect(servidor.pedir('eventos.guardar', anterior, crearToken()).datos.emoji).toBe('🎄');
   });
 });

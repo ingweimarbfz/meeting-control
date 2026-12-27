@@ -74,6 +74,7 @@ svg { flex-shrink: 0; }
   width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   background: var(--principal-50); color: var(--principal-texto); font-size: 18px;
 }
+.cuadro.emoji { font-size: 19px; line-height: 1; }
 .tarjeta { background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); padding: 20px; min-width: 0; }
 .estado {
   display: inline-flex; align-items: center; gap: 3px; padding: 3px 10px; border-radius: 999px; background: var(--linea-2); color: var(--tinta-2);
@@ -253,6 +254,19 @@ input[type='color'] { padding: 4px; }
 .sin-repetidas { margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
 .sin-repetidas svg { font-size: 22px; color: var(--bien); }
 
+/* Emoji del evento */
+.campos .selector-emoji legend { display: block; }
+.selector-emoji legend small { display: inline; }
+.selector-emoji > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.selector-emoji button {
+  width: 40px; height: 40px; padding: 0; border: 1px solid var(--linea); border-radius: var(--radio-2); background: #fff; color: var(--suave);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; transition: background 0.15s, box-shadow 0.15s;
+}
+.selector-emoji button:hover { background: var(--principal-50); }
+.selector-emoji button[aria-pressed='true'] { border-color: var(--principal-texto); box-shadow: inset 0 0 0 1px var(--principal-texto); background: var(--principal-50); }
+.selector-emoji input { width: 84px; min-height: 40px; padding: 0 8px; text-align: center; }
+.cabecera-evento h1 .cuadro { width: 44px; height: 44px; margin-right: 12px; font-size: 25px; vertical-align: middle; background: #fff; }
+
 /* Medios de convocatoria */
 .medio-principal { margin-bottom: 18px; padding: 20px 24px; border-radius: var(--radio); background: var(--degradado); color: var(--principal-tinta); display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .medio-principal svg { font-size: 34px; }
@@ -362,7 +376,8 @@ input[type='color'] { padding: 4px; }
   margin-bottom: 18px; padding: 16px 20px; border-radius: var(--radio); background: var(--degradado); color: var(--principal-tinta);
   display: flex; align-items: center; gap: 14px; text-decoration: none;
 }
-.en-curso > span:nth-child(2) { flex: 1; min-width: 0; }
+.en-curso > span:not([class]) { flex: 1; min-width: 0; }
+.en-curso .cuadro { background: #fff; }
 .en-curso strong { font-size: 15px; }
 .en-curso small { color: inherit; opacity: 0.88; }
 .en-curso b { font-size: 26px; line-height: 1.1; text-align: right; }

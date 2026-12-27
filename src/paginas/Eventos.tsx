@@ -7,6 +7,7 @@ import { pedirUbicacion } from '../ubicacion';
 import type { Acceso } from './Marco';
 import { AficheQr } from './AficheQr';
 import { Avatar } from './Avatar';
+import { AvatarEvento, SelectorEmoji } from './EmojiEvento';
 import { Confirmar } from './Dialogo';
 import { Mapa } from './Mapa';
 
@@ -76,7 +77,7 @@ export function Eventos({ acceso, marca, verAsistentes }: { acceso: Acceso; marc
               {eventos.map((evento) => (
                 <tr key={evento.id}>
                   <th scope="row">
-                    <div className="persona"><span className="cuadro"><MdEvent /></span><span>{evento.nombre}<small>{evento.lugar}</small></span></div>
+                    <div className="persona"><AvatarEvento emoji={evento.emoji} /><span>{evento.nombre}<small>{evento.lugar}</small></span></div>
                   </th>
                   <td>{evento.responsable ? <div className="persona"><Avatar nombre={evento.responsable} /><span>{evento.responsable}</span></div> : <small>Sin responsable</small>}</td>
                   <td>{fechaYHora(evento.inicia)}<small>hasta {fechaYHora(evento.termina)}</small></td>
@@ -135,6 +136,7 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
     pideUbicacion: evento?.pideUbicacion ?? true,
     pideFoto: evento?.pideFoto ?? false,
     pideMedio: evento?.pideMedio ?? false,
+    emoji: evento?.emoji ?? '',
   }));
   const [ocupado, setOcupado] = useState('');
   const [error, setError] = useState('');
@@ -190,6 +192,7 @@ function Formulario({ evento, otros, marca, acceso, alCancelar, alGuardar }: For
         <label>Nombre del evento
           <input required maxLength={100} value={datos.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
         </label>
+        <SelectorEmoji emoji={datos.emoji} cambiar={(emoji) => cambiar({ emoji })} />
         <div className="fila">
           <label>Tipo de evento
             <input maxLength={60} value={datos.tipo} onChange={(e) => cambiar({ tipo: e.target.value })} />

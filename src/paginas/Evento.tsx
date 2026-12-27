@@ -5,6 +5,7 @@ import { estadoAhora, fechaLarga, hora } from '../fechas';
 import { conCopia, descartarPendiente, enviarPendientes, verPendientes } from '../local';
 import { leerIdentidad, type Identidad } from '../google';
 import { Avatar } from './Avatar';
+import { AvatarEvento } from './EmojiEvento';
 import { BotonGoogle } from './BotonGoogle';
 import { Marca } from './Marca';
 import { Mensaje } from './Mensaje';
@@ -41,7 +42,7 @@ export function Evento({ codigo, marca }: { codigo: string; marca: Configuracion
     <div className="celular">
       <header className="cabecera-evento">
         <Marca marca={marca} />
-        <h1>{evento.nombre}</h1>
+        <h1>{evento.emoji && <AvatarEvento emoji={evento.emoji} />}{evento.nombre}</h1>
         <p><MdEvent />{fechaLarga(evento.inicia)}</p>
         <p><MdPlace />{[evento.lugar, evento.direccion].filter(Boolean).join(', ')}</p>
       </header>

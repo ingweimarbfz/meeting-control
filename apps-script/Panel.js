@@ -46,6 +46,7 @@ function verPanel(datos) {
     eventos: eventos.map((evento) => ({
       id: evento.id,
       nombre: evento.nombre,
+      emoji: evento.emoji || '',
       tipo: evento.tipo || 'Sin tipo',
       responsable: evento.responsable || 'Sin responsable',
       inicia: evento.inicia,
@@ -57,7 +58,7 @@ function verPanel(datos) {
       .filter((evento) => Date.parse(evento.inicia) > ahora)
       .reverse()
       .slice(0, 4)
-      .map((evento) => ({ id: evento.id, nombre: evento.nombre, lugar: evento.lugar, inicia: evento.inicia })),
+      .map((evento) => ({ id: evento.id, nombre: evento.nombre, emoji: evento.emoji || '', lugar: evento.lugar, inicia: evento.inicia })),
     asistencias: asistencias.length,
     personas: lista.length,
     recurrentes: Object.keys(personas).filter((documento) => veces[documento] > 1).length,

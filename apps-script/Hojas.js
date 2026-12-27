@@ -6,7 +6,7 @@ const HOJAS = {
   Eventos: [
     'id', 'codigo', 'nombre', 'tipo', 'lugar', 'direccion', 'inicia', 'termina',
     'latitud', 'longitud', 'radio_m', 'codigo_dictado', 'creado_por', 'creado_en',
-    'responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio',
+    'responsable', 'modo_registro', 'pide_ubicacion', 'pide_foto', 'pide_medio', 'emoji',
   ],
   Asistentes: [
     'id', 'evento_id', 'nombre', 'documento', 'celular', 'correo', 'sexo', 'direccion',

@@ -32,6 +32,7 @@ function verConvocatoria() {
     .map(({ evento, filas }) => ({
       id: evento.id,
       nombre: evento.nombre,
+      emoji: evento.emoji || '',
       inicia: evento.inicia,
       asistentes: filas.length,
       medios: contar(filas.filter((fila) => fila.medio), (fila) => fila.medio),

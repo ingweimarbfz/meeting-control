@@ -45,6 +45,10 @@ Usa la cuenta que va a guardar la información.
 
 El GPS de un celular se puede falsificar. La lista muestra la distancia y cuántos registros hizo cada equipo para revisar los casos raros; el código dictado es una barrera adicional.
 
+### Emoji del evento
+
+Al crear o editar un evento se elige un emoji de la lista o se escribe otro. Sale en su cuadro en Eventos, los dashboards y la página de registro; sin emoji se muestra un calendario. Al actualizar desde una versión sin esta opción, ejecuta `instalar` **antes** de crear la versión nueva.
+
 ### Ubicación y fotografía
 
 En **Configuración** se enciende o se apaga cada una para toda la aplicación, y cada evento elige entre lo que esté encendido: solo ubicación, solo fotografía, las dos o ninguna.

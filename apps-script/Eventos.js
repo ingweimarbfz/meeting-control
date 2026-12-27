@@ -1,3 +1,6 @@
+// Un solo emoji, igual que en src/emoji.ts.
+const EMOJI_EVENTO = /^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\p{Emoji_Modifier}\ufe0f]*(?:\u200d\p{Extended_Pictographic}[\p{Emoji_Modifier}\ufe0f]*)*)$/u;
+
 /** Un evento recibe registros solo entre su hora de inicio y la de cierre. */
 function buscarEventoPorCodigo(codigo) {
   const buscado = String(codigo || '').trim().toUpperCase();
@@ -18,6 +21,7 @@ function verEventoPublico(codigo) {
   return {
     codigo: evento.codigo,
     nombre: evento.nombre,
+    emoji: evento.emoji || '',
     lugar: evento.lugar,
     direccion: evento.direccion,
     inicia: evento.inicia,
@@ -58,6 +62,7 @@ function eventoParaPanel(evento, asistentes) {
     id: evento.id,
     codigo: evento.codigo,
     nombre: evento.nombre,
+    emoji: evento.emoji || '',
     tipo: evento.tipo,
     lugar: evento.lugar,
     direccion: evento.direccion,
@@ -139,9 +144,11 @@ function validarEvento(datos) {
     pide_ubicacion: pideUbicacion ? 'si' : 'no',
     pide_foto: datos.pideFoto === true ? 'si' : 'no',
   };
-  // Una web anterior no envía esta opción: se conserva la que hay.
+  // Una web anterior no envía estas opciones: se conservan las que hay.
+  if (datos.emoji !== undefined) evento.emoji = textoCorto(datos.emoji, 30);
   if (datos.pideMedio !== undefined) evento.pide_medio = datos.pideMedio === true ? 'si' : 'no';
   if (!evento.nombre) throw invalido('Escribe el nombre del evento.');
+  if (evento.emoji && !EMOJI_EVENTO.test(evento.emoji)) throw invalido('Elige un solo emoji para el evento.');
   if (!evento.responsable) throw invalido('Escribe el responsable del evento.');
   if (evento.modo_registro === 'mesa' && !correosDeMesa(configuracionVigente()).length) {
     throw invalido('Antes de usar la mesa de registro, agrega el correo autorizado en Configuración.');
